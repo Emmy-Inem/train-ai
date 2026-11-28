@@ -1,15 +1,17 @@
 import { LoadingSkeleton } from "./../../components/common/PageLoadingBoundary.jsx";
 import React, { useState, useContext, useMemo } from "react";
 import { TopBar, Tag, ToastContext, Switch, Avatar, exportRowsAsCsv } from "../components/PlatformUI.jsx";
+import { PortalModal } from "../../components/common/PortalModal.jsx";
 import {
   Plus, Building2, ExternalLink, ShieldCheck, Settings, CreditCard,
   Lock, Unlock, LayoutGrid, List, Users, Link2, Copy, Check,
-  Filter, Download, Search
+  Filter, Download, Search, Trash2, AlertTriangle
 } from "lucide-react";
 import { useSupabaseQuery } from "../../lib/useSupabaseQuery.js";
 import {
   fetchAllOrganizationsWithUserCounts,
   createOrganization,
+  deleteOrganization,
   setOrganizationStatus,
   fetchPlatformOrganizationPayments,
   fetchAllPlatformUsersWithReferralTracking,
@@ -31,7 +33,7 @@ const FEATURE_KEYS = [
   { key: "custom_branding", label: "Custom branding" },
 ];
 
-function OrgManagePanel({ org, onClose, showToast, refetchOrgs, currentUserId, onTrackOrgLinkUsers }) {
+function OrgManagePanel({ org, onClose, showToast, refetchOrgs, currentUserId, onTrackOrgLinkUsers, onDeleteOrg }) {
   const overridesQuery = useSupabaseQuery(async () => fetchOrgFeatureFlagOverrides(org.id), [org.id]);
   const overrides = overridesQuery.data || [];
   const overrideMap = Object.fromEntries(overrides.map((o) => [o.feature_key, o.enabled]));
@@ -231,6 +233,28 @@ function OrgManagePanel({ org, onClose, showToast, refetchOrgs, currentUserId, o
               </div>
             );
           })}
+        </div>
+      </div>
+
+      {/* Danger Zone: Permanent Organization Deletion */}
+      <div className="ta-mt20" style={{ padding: "14px 16px", borderRadius: 10, background: "rgba(239, 68, 68, 0.05)", border: "1px solid rgba(239, 68, 68, 0.25)" }}>
+        <div className="ta-row ta-between" style={{ alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--danger)", display: "flex", alignItems: "center", gap: 6 }}>
+              <Trash2 size={15} /> Danger Zone: Delete Organization
+            </div>
+            <div style={{ fontSize: 11.5, color: "var(--text-2)", marginTop: 2 }}>
+              Permanently delete this organization, including all subscriptions, quotas, and feature flags. Enrolled members will be unlinked safely.
+            </div>
+          </div>
+          <button
+            type="button"
+            className="ta-btn ta-btn-danger ta-btn-sm"
+            onClick={() => onDeleteOrg && onDeleteOrg(org)}
+            style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+          >
+            <Trash2 size={13} /> Delete {org.name}
+          </button>
         </div>
       </div>
     </div>
@@ -692,6 +716,11 @@ export function OrganizationsScreen({ orgSelector, onSwitchToOrgWorkspace, onLau
   const [trackerInitialOrg, setTrackerInitialOrg] = useState("all");
   const [trackerInitialReferral, setTrackerInitialReferral] = useState("all");
 
+  // Deletion modal state
+  const [deletingOrg, setDeletingOrg] = useState(null);
+  const [deleteConfirmInput, setDeleteConfirmInput] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
+
   const orgsQuery = useSupabaseQuery(async () => fetchAllOrganizationsWithUserCounts(), []);
   const orgs = orgsQuery.data || [];
   const managingOrg = orgs.find((o) => o.id === managingOrgId);
@@ -1067,6 +1096,14 @@ export function OrganizationsScreen({ orgSelector, onSwitchToOrgWorkspace, onLau
                         <button className="ta-btn ta-btn-ghost ta-btn-sm" onClick={() => setManagingOrgId(o.id)}>
                           <Settings size={13} /> Manage
                         </button>
+                        <button
+                          className="ta-btn ta-btn-ghost ta-btn-sm"
+                          style={{ color: "var(--danger)" }}
+                          title={`Delete ${o.name}`}
+                          onClick={() => { setDeletingOrg(o); setDeleteConfirmInput(""); }}
+                        >
+                          <Trash2 size={13} />
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -1152,6 +1189,14 @@ export function OrganizationsScreen({ orgSelector, onSwitchToOrgWorkspace, onLau
                             <button className="ta-btn ta-btn-ghost ta-btn-sm" onClick={() => setManagingOrgId(o.id)}>
                               <Settings size={13} /> Manage
                             </button>
+                            <button
+                              className="ta-btn ta-btn-ghost ta-btn-sm"
+                              style={{ color: "var(--danger)" }}
+                              title={`Delete ${o.name}`}
+                              onClick={() => { setDeletingOrg(o); setDeleteConfirmInput(""); }}
+                            >
+                              <Trash2 size={13} /> Delete
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -1171,6 +1216,10 @@ export function OrganizationsScreen({ orgSelector, onSwitchToOrgWorkspace, onLau
             refetchOrgs={orgsQuery.refetch}
             currentUserId={currentUserId}
             onTrackOrgLinkUsers={handleTrackOrgLinkUsers}
+            onDeleteOrg={(targetOrg) => {
+              setDeletingOrg(targetOrg);
+              setDeleteConfirmInput("");
+            }}
           />
         )}
 
@@ -1189,6 +1238,134 @@ export function OrganizationsScreen({ orgSelector, onSwitchToOrgWorkspace, onLau
               <button className="ta-btn ta-btn-outline" onClick={() => setNewOrgOpen(false)}>Cancel</button>
             </div>
           </div>
+        )}
+
+        {/* Delete Organization Confirmation Modal */}
+        {deletingOrg && (
+          <PortalModal
+            isOpen={Boolean(deletingOrg)}
+            onClose={() => {
+              if (!isDeleting) {
+                setDeletingOrg(null);
+                setDeleteConfirmInput("");
+              }
+            }}
+            maxWidth={540}
+            ariaLabel="Confirm Permanent Organization Deletion"
+          >
+            <div style={{ padding: "4px 2px" }}>
+              <div className="ta-row ta-gap12" style={{ alignItems: "center", marginBottom: 14 }}>
+                <div style={{
+                  width: 44, height: 44, borderRadius: "50%",
+                  background: "rgba(239, 68, 68, 0.12)", color: "var(--danger)",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  flexShrink: 0
+                }}>
+                  <AlertTriangle size={24} />
+                </div>
+                <div>
+                  <div style={{ fontSize: 17, fontWeight: 700, color: "var(--text)" }}>
+                    Delete Organization
+                  </div>
+                  <div style={{ fontSize: 12.5, color: "var(--text-3)", marginTop: 2 }}>
+                    This action is permanent and cannot be undone.
+                  </div>
+                </div>
+              </div>
+
+              <div style={{
+                background: "var(--surface-2)",
+                padding: "14px 16px",
+                borderRadius: 10,
+                border: "1px solid var(--border)",
+                marginBottom: 16
+              }}>
+                <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text)" }}>
+                  Are you sure you want to permanently delete this organization?
+                </div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: "var(--primary)", marginTop: 4 }}>
+                  {deletingOrg.name}
+                </div>
+                <div style={{ fontSize: 11.5, color: "var(--text-3)", marginTop: 2 }}>
+                  Slug: <code>{deletingOrg.referral_slug || deletingOrg.slug || deletingOrg.id}</code> • {deletingOrg.user_count || 0} members
+                </div>
+
+                <div style={{ marginTop: 12, fontSize: 12, color: "var(--text-2)", lineHeight: 1.5 }}>
+                  <div style={{ display: "flex", gap: 6, marginBottom: 4 }}>
+                    <span style={{ color: "var(--danger)" }}>•</span>
+                    <span>All subscriptions, quotas, and feature flag overrides will be permanently removed.</span>
+                  </div>
+                  <div style={{ display: "flex", gap: 6, marginBottom: 4 }}>
+                    <span style={{ color: "var(--danger)" }}>•</span>
+                    <span>All cohorts, courses, and invite links tied to this organization will be purged.</span>
+                  </div>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <span style={{ color: "var(--danger)" }}>•</span>
+                    <span>Member accounts will be safely unlinked without losing user login access.</span>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ marginBottom: 18 }}>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "var(--text-2)", marginBottom: 6 }}>
+                  Type <strong>{deletingOrg.name}</strong> to confirm deletion:
+                </label>
+                <input
+                  type="text"
+                  className="ta-input"
+                  style={{ width: "100%", height: 38, fontSize: 13 }}
+                  placeholder={deletingOrg.name}
+                  value={deleteConfirmInput}
+                  onChange={(e) => setDeleteConfirmInput(e.target.value)}
+                  autoFocus
+                />
+              </div>
+
+              <div className="ta-row ta-gap10" style={{ justifyContent: "flex-end" }}>
+                <button
+                  type="button"
+                  className="ta-btn ta-btn-outline"
+                  onClick={() => {
+                    setDeletingOrg(null);
+                    setDeleteConfirmInput("");
+                  }}
+                  disabled={isDeleting}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="ta-btn ta-btn-danger"
+                  style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                  disabled={isDeleting || deleteConfirmInput.trim().toLowerCase() !== deletingOrg.name.trim().toLowerCase()}
+                  onClick={async () => {
+                    setIsDeleting(true);
+                    try {
+                      const res = await deleteOrganization(deletingOrg.id);
+                      if (res.success) {
+                        showToast(`Organization "${deletingOrg.name}" was successfully deleted.`);
+                        if (managingOrgId === deletingOrg.id) {
+                          setManagingOrgId(null);
+                        }
+                        setDeletingOrg(null);
+                        setDeleteConfirmInput("");
+                        orgsQuery.refetch();
+                      } else {
+                        showToast(res.error || "Failed to delete organization.");
+                      }
+                    } catch (err) {
+                      showToast(err.message || "Failed to delete organization.");
+                    } finally {
+                      setIsDeleting(false);
+                    }
+                  }}
+                >
+                  <Trash2 size={14} />
+                  {isDeleting ? "Deleting..." : "Permanently Delete Organization"}
+                </button>
+              </div>
+            </div>
+          </PortalModal>
         )}
       </div>
     </div>

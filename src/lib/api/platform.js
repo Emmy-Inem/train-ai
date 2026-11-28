@@ -1152,6 +1152,34 @@ export async function updateOrganization(orgId, patch) {
   if (error) throw error;
 }
 
+export async function deleteOrganization(orgId) {
+  if (!supabase || !orgId) return { success: false, error: "Not available in offline/demo mode." };
+  try {
+    // 1. Try secure RPC delete first
+    const { data, error } = await supabase.rpc("delete_organization", { p_org_id: orgId });
+    if (!error && data?.success !== false) {
+      return { success: true, data };
+    }
+    if (error && !error.message?.includes("function") && !error.message?.includes("schema cache")) {
+      throw error;
+    }
+
+    // 2. Fallback direct cascading delete if RPC is still being propagated
+    await supabase.from("user_profiles").update({ organization_id: null }).eq("organization_id", orgId);
+    await supabase.from("organization_members").delete().eq("organization_id", orgId);
+    await supabase.from("user_invitations").delete().eq("organization_id", orgId);
+    await supabase.from("organization_feature_flags").delete().eq("organization_id", orgId);
+    await supabase.from("organization_subscriptions").delete().eq("organization_id", orgId);
+    await supabase.from("seat_purchases").delete().eq("organization_id", orgId);
+    await supabase.from("courses").update({ organization_id: null }).eq("organization_id", orgId);
+    const { error: delErr } = await supabase.from("organizations").delete().eq("id", orgId);
+    if (delErr) throw delErr;
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: e?.message || "Could not delete organization." };
+  }
+}
+
 export async function fetchOrganizationById(orgId) {
   if (!supabase) {
     const projData = DEMO_PROJECT_DATA[activeProject] || DEMO_PROJECT_DATA.digital_training;
