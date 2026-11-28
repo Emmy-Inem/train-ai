@@ -25,6 +25,7 @@ import {
   fetchPlatformLessonCount
 } from "../../lib/api/live/ownerLive.js";
 import { PlatformUserReferralTracker } from "./OrganizationsScreen.jsx";
+import { isDemoOrganization } from "../../lib/api/organizations.js";
 
 const FEATURE_COLORS = ["#3B82F6", "#EC4899", "#10B981", "#8B5CF6", "#F59E0B", "#06B6D4"];
 
@@ -57,6 +58,8 @@ export function OverviewScreen({ orgSelector, onNavigate }) {
 
   const filteredOrgs = useMemo(() => {
     return orgs.filter((o) => {
+      // Exclude demo organisations: any organisation with less than 12 members/users is demo
+      if (isDemoOrganization(o) || Number(o.user_count || 0) < 12) return false;
       const slug = o.referral_slug || o.slug || o.id;
       const matchLink =
         tenantLinkFilter === "all" ||

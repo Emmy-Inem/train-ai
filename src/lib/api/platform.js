@@ -9,7 +9,7 @@ import { resolveOrganizationId } from "./dataReferences.js";
 import { DEMO_PROJECT_DATA, DEMO_LEARNERS, DEMO_INSTRUCTORS, DEMO_COURSES, DEMO_ENROLLMENTS, DEMO_CERTIFICATES, DEMO_COHORT, DEMO_STUDY_GROUP, demoTotalUsersBreakdown, demoTopCourses, demoSkillGapsDetail, demoLearnerProgressOverview } from "./demoData.js";
 import { getCanonicalDomain } from "../../services/emailService.js";
 import { calculateCohortProgress, assignCourseToCohortOrLearners, unassignCohortCourse } from "./cohorts.js";
-import { getReferralSignupsRoster, getLinkClicksRoster, BASELINE_CONFIRMED_REFERRAL_SIGNUPS, PUBLIC_ORGANIZATIONS_DIRECTORY } from "./organizations.js";
+import { getReferralSignupsRoster, getLinkClicksRoster, BASELINE_CONFIRMED_REFERRAL_SIGNUPS, PUBLIC_ORGANIZATIONS_DIRECTORY, isDemoOrganization } from "./organizations.js";
 export { assignCourseToCohortOrLearners, unassignCohortCourse };
 
 
@@ -1041,36 +1041,40 @@ export async function decideCourseApplication({ applicationId, userId, courseId,
 export async function fetchAllOrganizations() {
   if (!supabase) {
     const projData = DEMO_PROJECT_DATA[activeProject] || DEMO_PROJECT_DATA.digital_training;
-    return projData.orgs;
+    return (projData.orgs || []).filter((o) => !isDemoOrganization(o));
   }
   const { data, error } = await supabase
     .from("organizations")
     .select("*")
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return data || [];
+  return (data || []).filter((o) => !isDemoOrganization(o));
 }
 
 export async function fetchRecentOrganizations(limit = 4) {
   if (!supabase) {
     const projData = DEMO_PROJECT_DATA[activeProject] || DEMO_PROJECT_DATA.digital_training;
-    return projData.orgs.slice(0, limit).map(o => ({
-      name: o.name,
-      tier: o.subscription_tier,
-      users: o.user_count || 0,
-      status: o.status,
-      created: new Date(o.created_at).toLocaleDateString("en-US", { month: "short", year: "numeric" }),
-    }));
+    return (projData.orgs || [])
+      .filter((o) => !isDemoOrganization(o) && (o.user_count || 0) >= 12)
+      .slice(0, limit)
+      .map(o => ({
+        name: o.name,
+        tier: o.subscription_tier,
+        users: o.user_count || 0,
+        status: o.status,
+        created: new Date(o.created_at).toLocaleDateString("en-US", { month: "short", year: "numeric" }),
+      }));
   }
   const { data, error } = await supabase
     .from("organizations")
     .select("id, name, subscription_tier, status, created_at")
     .order("created_at", { ascending: false })
-    .limit(limit);
+    .limit(limit * 2);
   if (error) throw error;
-  return Promise.all((data || []).map(async (o) => {
+  const recent = await Promise.all((data || []).map(async (o) => {
     const { count } = await supabase.from("user_profiles").select("id", { count: "exact", head: true }).eq("organization_id", o.id);
     return {
+      id: o.id,
       name: o.name,
       tier: o.subscription_tier,
       users: count || 0,
@@ -1078,6 +1082,7 @@ export async function fetchRecentOrganizations(limit = 4) {
       created: new Date(o.created_at).toLocaleDateString("en-US", { month: "short", year: "numeric" }),
     };
   }));
+  return recent.filter((o) => !isDemoOrganization(o) && (o.users || 0) >= 12).slice(0, limit);
 }
 
 export async function fetchAllOrganizationsWithUserCounts() {
@@ -1097,7 +1102,7 @@ export async function fetchAllOrganizationsWithUserCounts() {
     orgs = projData.orgs || [];
   }
 
-  return Promise.all(orgs.map(async (o) => {
+  const enriched = await Promise.all(orgs.map(async (o) => {
     let dbCount = 0;
     if (supabase) {
       try {
@@ -1121,6 +1126,9 @@ export async function fetchAllOrganizationsWithUserCounts() {
       user_count: effectiveCount,
     };
   }));
+
+  // Exclude demo organisations: any organisation with less than 12 members/users is demo
+  return enriched.filter((o) => !isDemoOrganization(o) && Number(o.user_count || 0) >= 12);
 }
 
 export async function fetchAllPlatformUsersWithReferralTracking() {

@@ -15,7 +15,7 @@ import {
   fetchAllPlatformUsersWithReferralTracking,
   matchesDateRangeFilter,
 } from "../../lib/api/platform.js";
-import { fetchOrgFeatureFlagOverrides, setOrgFeatureFlag, fetchOrgSeatsSummary, grantFreeSeats } from "../../lib/api/organizations.js";
+import { fetchOrgFeatureFlagOverrides, setOrgFeatureFlag, fetchOrgSeatsSummary, grantFreeSeats, isDemoOrganization } from "../../lib/api/organizations.js";
 
 const FEATURE_KEYS = [
   { key: "learner_view", label: "Learner view" },
@@ -698,6 +698,8 @@ export function OrganizationsScreen({ orgSelector, onSwitchToOrgWorkspace, onLau
 
   const filteredOrgs = useMemo(() => {
     return orgs.filter((o) => {
+      // Exclude demo organisations: any organisation with less than 12 members/users is demo
+      if (isDemoOrganization(o) || Number(o.user_count || 0) < 12) return false;
       const q = orgSearch.trim().toLowerCase();
       const slug = (o.referral_slug || o.slug || o.id || "").toLowerCase();
       const link = (o.shareable_link || `/?join=${slug}`).toLowerCase();

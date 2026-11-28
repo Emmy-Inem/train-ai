@@ -573,7 +573,54 @@ const INTERNAL_DEMO_SLUGS = new Set([
   "demo-org-growth",
   "demo-org-enterprise",
   "demo-academy-sample",
+  "demo-org-id",
 ]);
+
+/**
+ * Identifies whether an organization is demo or sample data.
+ * Rule: Any organization with fewer than 12 members/users is demo.
+ */
+export function isDemoOrganization(org) {
+  if (!org) return false;
+  const name = String(org.name || "").toLowerCase().trim();
+  const slug = String(org.slug || org.referral_slug || "").toLowerCase().trim();
+  const id = String(org.id || "").toLowerCase().trim();
+
+  // Canonical production organizations are never demo
+  if (
+    slug === "sara-foundation" ||
+    slug === "tech-learning" ||
+    slug === "trainai-ltd" ||
+    id === "sara-org-1" ||
+    id === "digital-users-org" ||
+    id === "trainai-hq"
+  ) {
+    return false;
+  }
+
+  // Explicit demo identifiers
+  if (
+    id.startsWith("demo-") ||
+    slug.startsWith("demo-") ||
+    name.startsWith("demo ") ||
+    name.includes("demo org") ||
+    slug.includes("demo-org") ||
+    name === "demo organization" ||
+    name === "sample academy" ||
+    INTERNAL_DEMO_SLUGS.has(slug) ||
+    INTERNAL_DEMO_SLUGS.has(id)
+  ) {
+    return true;
+  }
+
+  // Rule: Any organization with strictly less than 12 users is demo
+  const count = Number(org.user_count ?? org.member_count ?? org.users ?? org.learner_count ?? null);
+  if (count !== null && !isNaN(count) && count < 12) {
+    return true;
+  }
+
+  return false;
+}
 
 export const PUBLIC_ORGANIZATIONS_DIRECTORY = [
   {
@@ -703,7 +750,7 @@ export async function fetchAvailableOrganizations(searchQuery = "") {
         for (const row of rows) {
           if (!row?.name) continue;
           const slug = String(row.slug || "").trim().toLowerCase();
-          if (INTERNAL_DEMO_SLUGS.has(slug) || row.name.toLowerCase().startsWith("demo org")) continue;
+          if (INTERNAL_DEMO_SLUGS.has(slug) || row.name.toLowerCase().startsWith("demo org") || isDemoOrganization(row)) continue;
           const mapKey = normalizeKey(row);
           const existing = mergedByKey.get(mapKey);
           if (existing) {
