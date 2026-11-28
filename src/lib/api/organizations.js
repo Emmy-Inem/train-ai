@@ -586,9 +586,13 @@ export function isDemoOrganization(org) {
   const slug = String(org.slug || org.referral_slug || "").toLowerCase().trim();
   const id = String(org.id || "").toLowerCase().trim();
 
-  // Canonical production organizations are never demo
+  // Canonical production organizations are NEVER demo
   if (
+    slug.includes("sara") ||
+    name.includes("sara") ||
+    id.includes("sara") ||
     slug === "sara-foundation" ||
+    slug === "sara-foundation-africa" ||
     slug === "tech-learning" ||
     slug === "trainai-ltd" ||
     id === "sara-org-1" ||

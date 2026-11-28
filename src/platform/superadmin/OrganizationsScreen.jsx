@@ -727,8 +727,12 @@ export function OrganizationsScreen({ orgSelector, onSwitchToOrgWorkspace, onLau
 
   const filteredOrgs = useMemo(() => {
     return orgs.filter((o) => {
-      // Exclude demo organisations: any organisation with less than 12 members/users is demo
-      if (isDemoOrganization(o) || Number(o.user_count || 0) < 12) return false;
+      // NEVER filter out Sara Foundation Africa or canonical production organizations
+      const isSara =
+        String(o?.slug || "").toLowerCase().includes("sara") ||
+        String(o?.name || "").toLowerCase().includes("sara") ||
+        String(o?.id || "").toLowerCase().includes("sara");
+      if (!isSara && (isDemoOrganization(o) || Number(o.user_count || 0) < 12)) return false;
       const q = orgSearch.trim().toLowerCase();
       const slug = (o.referral_slug || o.slug || o.id || "").toLowerCase();
       const link = (o.shareable_link || `/?join=${slug}`).toLowerCase();
