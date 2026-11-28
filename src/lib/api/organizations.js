@@ -617,12 +617,6 @@ export function isDemoOrganization(org) {
     return true;
   }
 
-  // Rule: Any organization with strictly less than 12 users is demo
-  const count = Number(org.user_count ?? org.member_count ?? org.users ?? org.learner_count ?? null);
-  if (count !== null && !isNaN(count) && count < 12) {
-    return true;
-  }
-
   return false;
 }
 

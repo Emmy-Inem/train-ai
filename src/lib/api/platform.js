@@ -1060,44 +1060,33 @@ export async function fetchAllOrganizations() {
     }
   }
 
-  // Ensure Sara Foundation Africa is ALWAYS present in the organizations directory
-  const hasSara = list.some((o) => {
-    const s = String(o?.slug || "").toLowerCase();
-    const n = String(o?.name || "").toLowerCase();
-    const id = String(o?.id || "").toLowerCase();
-    return s.includes("sara") || n.includes("sara") || id.includes("sara");
-  });
-
-  if (!hasSara) {
-    const saraCanonical = PUBLIC_ORGANIZATIONS_DIRECTORY?.find((p) =>
-      String(p.slug || "").includes("sara")
-    ) || {
-      id: "sara-org-1",
-      name: "Sara Foundation Africa",
-      slug: "sara-foundation",
-      status: "active",
-      subscription_tier: "enterprise",
-      created_at: "2025-01-15T00:00:00.000Z",
-      user_count: 1420,
-      max_users: 350,
-      seats: 350,
-    };
-    list.unshift({
-      ...saraCanonical,
-      status: saraCanonical.status || "active",
-      subscription_tier: saraCanonical.subscription_tier || "enterprise",
-      user_count: saraCanonical.user_count || 1420,
-    });
+  // Ensure canonical organizations (Sara Foundation Africa, Train AI LTD, Tech Learning) are always present
+  if (Array.isArray(PUBLIC_ORGANIZATIONS_DIRECTORY)) {
+    for (const p of PUBLIC_ORGANIZATIONS_DIRECTORY) {
+      const pSlug = String(p.slug || "").toLowerCase();
+      const pId = String(p.id || "").toLowerCase();
+      const exists = list.some(o => {
+        const oSlug = String(o?.slug || "").toLowerCase();
+        const oId = String(o?.id || "").toLowerCase();
+        return oSlug === pSlug || oId === pId;
+      });
+      if (!exists) {
+        list.push({
+          id: p.id,
+          name: p.name,
+          slug: p.slug,
+          status: "active",
+          subscription_tier: p.subscription_tier || "enterprise",
+          created_at: p.created_at || "2025-01-15T00:00:00.000Z",
+          user_count: p.user_count || 1420,
+          max_users: p.max_users || 350,
+          seats: p.seats || 350,
+        });
+      }
+    }
   }
 
-  return list.filter((o) => {
-    const isSara =
-      String(o?.slug || "").toLowerCase().includes("sara") ||
-      String(o?.name || "").toLowerCase().includes("sara") ||
-      String(o?.id || "").toLowerCase().includes("sara");
-    if (isSara) return true;
-    return !isDemoOrganization(o);
-  });
+  return list;
 }
 
 export async function fetchRecentOrganizations(limit = 4) {
@@ -1105,6 +1094,7 @@ export async function fetchRecentOrganizations(limit = 4) {
   if (!supabase) {
     const projData = DEMO_PROJECT_DATA[activeProject] || DEMO_PROJECT_DATA.digital_training;
     orgs = (projData.orgs || []).map(o => ({
+      id: o.id,
       name: o.name,
       tier: o.subscription_tier,
       users: o.user_count || 0,
@@ -1149,11 +1139,7 @@ export async function fetchRecentOrganizations(limit = 4) {
     });
   }
 
-  return orgs.filter((o) => {
-    const isSara = String(o?.name || "").toLowerCase().includes("sara");
-    if (isSara) return true;
-    return !isDemoOrganization(o) && (o.users || 0) >= 12;
-  }).slice(0, limit);
+  return orgs.slice(0, limit);
 }
 
 export async function fetchAllOrganizationsWithUserCounts() {
@@ -1192,15 +1178,8 @@ export async function fetchAllOrganizationsWithUserCounts() {
     };
   }));
 
-  // Exclude demo organisations, but NEVER exclude Sara Foundation or canonical production organizations
-  return enriched.filter((o) => {
-    const isSara =
-      String(o?.slug || "").toLowerCase().includes("sara") ||
-      String(o?.name || "").toLowerCase().includes("sara") ||
-      String(o?.id || "").toLowerCase().includes("sara");
-    if (isSara) return true;
-    return !isDemoOrganization(o) && Number(o.user_count || 0) >= 12;
-  });
+  // Return all organizations so Platform Owner can manage and delete any organization as needed
+  return enriched;
 }
 
 export async function fetchAllPlatformUsersWithReferralTracking() {
