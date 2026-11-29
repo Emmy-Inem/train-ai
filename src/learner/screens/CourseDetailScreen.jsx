@@ -59,7 +59,7 @@ export function CourseDetailScreen({
   return (
     <div className="tai-fade-in" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <TopBar title={course.title} onBack={back} />
-      
+
       {/* Course Hero Banner */}
       <div className="tai-card" style={{ padding: 0, border: "none", overflow: "hidden", color: "#fff" }}>
         <CourseCoverImage course={course}>
@@ -190,7 +190,7 @@ export function CourseDetailScreen({
                     /{String(lessons.length).padStart(2, "0")} Lessons
                   </span>
                 </div>
-                
+
                 {/* Purple Progress bar with indicator dot */}
                 <div style={{ position: "relative", width: "100%", height: 6, background: "var(--surface-3)", borderRadius: 99 }}>
                   <div style={{
@@ -207,7 +207,7 @@ export function CourseDetailScreen({
                   }} />
                 </div>
               </div>
-              
+
               <div className="tai-col tai-gap10 tai-mt6">
                 <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text)", marginBottom: 4 }}>Lessons</div>
                 {lessons.map((l, i) => {
@@ -528,9 +528,7 @@ function AssessmentTab({ assessment, questionsQuery, myAttemptQuery, onSubmit })
     return <div className="tai-mt16 tai-empty"><LoadingSkeleton label="Loading assessment..." rows={3} /></div>;
   }
 
-  const DEFAULT_QUESTIONS = [];
-
-  const effectiveQuestions = (questions && questions.length > 0) ? questions : (isMockDataEnabled() ? DEFAULT_QUESTIONS : []);
+  const effectiveQuestions = (questions && questions.length > 0) ? questions : [];
 
   if (myAttempt || localScore !== null) {
     const score = myAttempt ? myAttempt.score : localScore;

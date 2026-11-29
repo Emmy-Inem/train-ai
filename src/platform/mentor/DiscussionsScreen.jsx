@@ -1,9 +1,9 @@
 import { LoadingSkeleton } from "./../../components/common/PageLoadingBoundary.jsx";
 import React, { useState, useContext } from "react";
 import { TopBar, Tag, Avatar, ToastContext } from "../components/PlatformUI.jsx";
-import { 
-  CheckCircle2, MessageCircle, Search, Filter, Brain, 
-  Send, ThumbsUp, HelpCircle, BookOpen, Clock, ChevronDown, 
+import {
+  CheckCircle2, MessageCircle, Search, Filter, Brain,
+  Send, ThumbsUp, HelpCircle, BookOpen, Clock, ChevronDown,
   ChevronUp, Check, MessageSquareQuote, UserCheck
 } from "lucide-react";
 import { useSupabaseQuery } from "../../lib/useSupabaseQuery.js";
@@ -22,61 +22,6 @@ export function DiscussionsScreen({ mentorId, orgSelector }) {
   const rawDiscussions = discussionsQuery.data || [];
 
   // Fallback demo discussions if none in database yet, so the UI is rich and interactive
-  const defaultDiscussions = [
-    {
-      id: "demo-q1",
-      title: "How do we handle state hydration in Spatial UI ViewTransitions?",
-      description: "In Module 4 of the Spatial UI course, when navigating between the 3D model inspector and the telemetry card, the CSS view transition resets the rotation state. Should we persist coordinates in localStorage or a global zustand store?",
-      mentee: "Fatima Diallo",
-      menteeAvatar: null,
-      course: "Spatial UI & VisionOS Tokens",
-      module: "Module 4 • Spatial State",
-      createdAt: "3 hours ago",
-      upvotes: 6,
-      resolved: false,
-      replies: [
-        {
-          author: "Liam Torres",
-          role: "Student",
-          text: "I ran into the same issue! I ended up using a shared zustand store with custom event listeners.",
-          time: "1 hour ago"
-        }
-      ]
-    },
-    {
-      id: "demo-q2",
-      title: "Clarification on Vector Embeddings cosine similarity threshold",
-      description: "For the retrieval augmented generation (RAG) capstone, what cosine distance cutoff do you recommend for filtering out irrelevant company policy documents?",
-      mentee: "Marcus Webb",
-      menteeAvatar: null,
-      course: "Advanced Neural Networks & LLM Agents",
-      module: "Module 2 • Vector Indexing",
-      createdAt: "Yesterday",
-      upvotes: 11,
-      resolved: false,
-      replies: []
-    },
-    {
-      id: "demo-q3",
-      title: "Figma Tokens export syntax for Dark Mode variables",
-      description: "When exporting CSS custom properties from Figma Tokens Studio, should we use semantic tokens (--surface, --border) or raw hex color values?",
-      mentee: "Priya Nair",
-      menteeAvatar: null,
-      course: "Enterprise AI Architecture",
-      module: "Module 1 • Token Architecture",
-      createdAt: "3 days ago",
-      upvotes: 8,
-      resolved: true,
-      replies: [
-        {
-          author: "Instructor",
-          role: "Instructor",
-          text: "Always use semantic tokens (e.g. var(--surface-2)) so your components automatically respond to theme toggles without hardcoded overrides.",
-          time: "2 days ago"
-        }
-      ]
-    }
-  ];
 
   const allDiscussions = rawDiscussions.length > 0 ? rawDiscussions.map((d, i) => ({
     ...d,
@@ -86,7 +31,7 @@ export function DiscussionsScreen({ mentorId, orgSelector }) {
     createdAt: d.created_at ? new Date(d.created_at).toLocaleDateString() : "Recent",
     upvotes: d.upvotes ?? 0,
     replies: d.replies || []
-  })) : (isMockDataEnabled() ? defaultDiscussions : []);
+  })) : [];
 
   const filteredDiscussions = allDiscussions.filter(d => {
     const q = (searchQuery || "").toLowerCase();
@@ -95,7 +40,7 @@ export function DiscussionsScreen({ mentorId, orgSelector }) {
       (d.description || "").toLowerCase().includes(q) ||
       (d.mentee || "").toLowerCase().includes(q) ||
       (d.course || "").toLowerCase().includes(q);
-    
+
     if (filterTab === "open") return matchesSearch && !d.resolved;
     if (filterTab === "resolved") return matchesSearch && d.resolved;
     return matchesSearch;
@@ -140,7 +85,7 @@ export function DiscussionsScreen({ mentorId, orgSelector }) {
     <div className="ta-fade">
       <TopBar title="Learner Q&A" sub="Answer student questions, clarify course assignments, and guide project discussions" orgSelector={orgSelector} />
       <div className="ta-content" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-        
+
         {/* =========================================================================
             INSTRUCTOR Q&A HERO BANNER
             ========================================================================= */}
@@ -179,7 +124,7 @@ export function DiscussionsScreen({ mentorId, orgSelector }) {
         {/* Filter and Search Bar Strip */}
         <div className="ta-card" style={{ padding: "14px 18px", background: "var(--surface)", border: "1px solid var(--border)" }}>
           <div className="ta-row ta-between" style={{ flexWrap: "wrap", gap: 12, alignItems: "center" }}>
-            
+
             {/* Filter Tabs */}
             <div style={{ display: "flex", gap: 6, overflowX: "auto", maxWidth: "100%", paddingBottom: 2 }}>
               {[
@@ -298,7 +243,7 @@ export function DiscussionsScreen({ mentorId, orgSelector }) {
                 {/* Expandable Answers & Instructor Reply Drawer */}
                 {isOpen && (
                   <div className="ta-mt16 anim-slide-down" style={{ borderTop: "1px solid var(--border)", paddingTop: 16 }}>
-                    
+
                     {/* Existing Thread Replies */}
                     {d.replies && d.replies.length > 0 && (
                       <div className="ta-col ta-gap10" style={{ marginBottom: 16 }}>

@@ -6,25 +6,8 @@ import { ACHIEVEMENT_CATALOG } from "../../learner/achievementCatalog.js";
 
 export async function fetchPublishedCourses(organizationId) {
   const now = new Date().toISOString();
-  const STARTER_COURSES = [
-    {
-      id: "demo-course-ai-fundamentals", title: "AI Fundamentals", description: "An introduction to core AI concepts for the workplace.",
-      category: "AI", level: "beginner", duration_hours: 4, course_source: "internal", is_published: true, is_approved: true,
-      is_mandatory: false, price: 0, requires_approval: false, created_at: now,
-    },
-    {
-      id: "demo-course-compliance-101", title: "Workplace Compliance 101", description: "Mandatory compliance training covering core policies.",
-      category: "Compliance", level: "beginner", duration_hours: 2, course_source: "internal", is_published: true, is_approved: true,
-      is_mandatory: true, price: 0, requires_approval: false, created_at: now,
-    },
-    {
-      id: "demo-course-external-leadership", title: "Leadership Essentials", description: "A curated external course on foundational leadership skills.",
-      category: "Leadership", level: "intermediate", duration_hours: 6, course_source: "external", is_published: true, is_approved: true,
-      is_mandatory: false, price: 0, requires_approval: false, created_at: now,
-    },
-  ];
 
-  if (!supabase) return STARTER_COURSES;
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   if (!organizationId || organizationId === "demo-org-id") return [];
 
   const orgId = await resolveOrganizationId(organizationId);
@@ -47,20 +30,7 @@ export async function fetchPublishedCourses(organizationId) {
 }
 
 export async function fetchMyEnrollments(userId) {
-  if (!supabase) {
-    // A real, confirmed gap: fetchPublishedCourses() already had demo
-    // fixtures, but nothing enrolled the demo learner in any of them -
-    // meaning "enrolled" was always false and progress was always 0/hidden,
-    // regardless of the course catalog itself being populated. This is
-    // what actually backs the "Assigned to Me" course tab and the home
-    // page's "Courses in progress" list in demo mode.
-    const now = new Date().toISOString();
-    return [
-      { course_id: "demo-course-ai-fundamentals", user_id: userId, progress_percentage: 65, completed_at: null, enrolled_at: now },
-      { course_id: "demo-course-external-leadership", user_id: userId, progress_percentage: 100, completed_at: now, enrolled_at: now },
-      { course_id: "demo-course-compliance-101", user_id: userId, progress_percentage: 30, completed_at: null, enrolled_at: now },
-    ];
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   if (!userId) return [];
   const { data, error } = await supabase
     .from("course_enrollments")
@@ -360,12 +330,7 @@ export async function fetchMyCohortLeaderboard(userId, limit = 50) {
 }
 
 export async function fetchMyGamificationStats(userId) {
-  if (!supabase) {
-    return {
-      user_id: userId, current_level: 3, total_points: 620, streak_days: 8, streak_freezes_available: 1,
-      lessons_completed: 12, courses_completed: 1, sessions_completed: 2,
-    };
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   if (!userId) return null;
   const { data, error } = await supabase
     .from("user_gamification_stats")
@@ -639,32 +604,8 @@ export async function postCourseDiscussionMessage({ discussionId, senderId, cont
    ========================================================================= */
 
 export async function fetchPublishedLearningPaths(organizationId) {
-  const DEMO_PATHS = [
-    {
-      id: "demo-path-1",
-      title: "New Hire Foundations",
-      description: "The core courses every new hire completes in their first month.",
-      level: "beginner",
-      category: "Onboarding",
-      courses: [
-        { id: "demo-course-ai-fundamentals", title: "AI Fundamentals", description: "An introduction to core AI concepts for the workplace.", level: "beginner", category: "AI", hours: 4, isRequired: true, unlockRule: "complete_previous", orderIndex: 0 },
-        { id: "demo-course-compliance-101", title: "Workplace Compliance 101", description: "Mandatory compliance training covering core policies.", level: "beginner", category: "Compliance", hours: 2, isRequired: true, unlockRule: "complete_previous", orderIndex: 1 },
-      ],
-    },
-    {
-      id: "demo-path-2",
-      title: "AI Engineer Track",
-      description: "Master LLM orchestration, RAG architectures, and fine-tuning models.",
-      level: "advanced",
-      category: "Engineering",
-      courses: [
-        { id: "demo-course-ai-fundamentals", title: "AI Fundamentals", description: "An introduction to core AI concepts for the workplace.", level: "beginner", category: "AI", hours: 4, isRequired: true, unlockRule: "manual", orderIndex: 0 },
-        { id: "demo-course-external-leadership", title: "Leadership Essentials", description: "A curated external course on foundational leadership skills.", level: "intermediate", category: "Leadership", hours: 6, isRequired: true, unlockRule: "complete_previous", orderIndex: 1 },
-      ],
-    },
-  ];
 
-  if (!supabase) return DEMO_PATHS;
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const orgId = organizationId && organizationId !== "demo-org-id"
     ? await resolveOrganizationId(organizationId)
     : null;
@@ -680,7 +621,7 @@ export async function fetchPublishedLearningPaths(organizationId) {
   }
   const { data, error } = await query;
   if (error) throw new Error(error.message || "Could not load learning paths. Please retry.");
-  
+
   const formattedPaths = (data || []).map((p) => ({
     id: p.id,
     title: p.title,
@@ -778,14 +719,7 @@ export function resolvePathProgress(path, enrollments = []) {
    -------------------------------------------------------------------------- */
 
 export async function fetchAvailableTracks() {
-  if (!supabase) {
-    return [
-      { name: "Data & AI", courses: 6, hours: 24, courseTitles: ["AI Fundamentals"] },
-      { name: "Design & UX", courses: 4, hours: 16, courseTitles: [] },
-      { name: "Leadership", courses: 3, hours: 12, courseTitles: ["Leadership Essentials"] },
-      { name: "Compliance", courses: 2, hours: 5, courseTitles: ["Workplace Compliance 101"] },
-    ];
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const { data, error } = await supabase
     .from("courses")
     .select("id, title, category, duration_hours")
@@ -908,17 +842,7 @@ export async function enrollInLearningPath(userId, pathId) {
   const timestamp = new Date().toISOString();
   const enrollmentObj = { user_id: userId, path_id: pathId, status: "in_progress", current_course_index: 0, enrolled_at: timestamp };
 
-  if (!supabase) {
-    try {
-      const localKey = `trainai_path_enrollments_${userId}`;
-      const list = JSON.parse(localStorage.getItem(localKey) || "[]");
-      const existing = list.find((entry) => (entry.path_id || entry.id) === pathId);
-      if (existing) return existing;
-      list.push(enrollmentObj);
-      localStorage.setItem(localKey, JSON.stringify(list));
-    } catch {}
-    return enrollmentObj;
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
 
   const { data: authData, error: authError } = await supabase.auth.getUser();
   if (authError) throw authError;
@@ -1015,31 +939,14 @@ export async function fetchMyReferralStats(userId) {
 // so the correct answers are never sent to the client. See
 // 0112_assessments_pipeline.sql.
 export async function fetchAssessmentForCourse(courseId) {
-  if (!supabase || !courseId) {
-    // Matches the demo course catalog above - without this, clicking into
-    // "AI Fundamentals" in demo mode would show "no assessment yet" even
-    // though the whole point of this fixture is to demonstrate the real
-    // flow.
-    if (courseId === "demo-course-ai-fundamentals") {
-      return { id: "demo-assessment-ai-fundamentals", course_id: courseId, title: "AI Fundamentals Final Assessment" };
-    }
-    return null;
-  }
+  if (!supabase || !courseId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const { data, error } = await supabase.from("assessments").select("*").eq("course_id", courseId).maybeSingle();
   if (error) { console.warn("Assessment fetch warning:", error); return null; }
   return data;
 }
 
 export async function fetchSafeAssessmentQuestions(assessmentId) {
-  if (!supabase || !assessmentId) {
-    if (assessmentId === "demo-assessment-ai-fundamentals") {
-      return [
-        { id: "demo-q1", question: "What does \"AI\" stand for?", options: ["Artificial Intelligence", "Automated Interface", "Applied Informatics", "Autonomous Integration"] },
-        { id: "demo-q2", question: "Which of these is a common use of AI at work?", options: ["Drafting emails", "Watering plants", "Filing paper documents", "Answering the phone manually"] },
-      ];
-    }
-    return [];
-  }
+  if (!supabase || !assessmentId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const { data, error } = await supabase.rpc("get_safe_assessment_questions", {
     p_assessment_id: assessmentId,
   });
@@ -1058,12 +965,9 @@ export async function fetchSafeAssessmentQuestions(assessmentId) {
 // session), keyed by assessmentId+userId - intentionally not persisted to
 // localStorage, matching this app's existing "in-memory only" rule for
 // anything demo-mode.
-const demoAssessmentAttempts = new Map();
 
 export async function fetchMyAssessmentAttempt(assessmentId, userId) {
-  if (!supabase || !assessmentId || !userId) {
-    return demoAssessmentAttempts.get(`${assessmentId}:${userId}`) || null;
-  }
+  if (!supabase || !assessmentId || !userId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const { data, error } = await supabase
     .from("assessment_attempts")
     .select("*")
@@ -1075,23 +979,7 @@ export async function fetchMyAssessmentAttempt(assessmentId, userId) {
 }
 
 export async function submitAssessmentAttempt(assessmentId, answersByQuestionId, userId, timeTaken = null) {
-  if (!supabase || !assessmentId || !userId) {
-    // Demo mode: no backend to score or persist against. Consistent with
-    // every other demo-mode write in this app (registerOrganization,
-    // toggleCourseBookmark, etc.) - a soft, honest "this would work for
-    // real" result rather than a confusing "could not submit" error that
-    // looks like a bug when it's actually just the absence of a backend.
-    const answeredCount = Object.keys(answersByQuestionId || {}).length;
-    const score = answeredCount > 0 ? 100 : 0;
-    // Stored so fetchMyAssessmentAttempt() reflects this submission
-    // immediately after - see the store's own comment above for why this
-    // matters.
-    demoAssessmentAttempts.set(`${assessmentId}:${userId}`, {
-      id: `demo-attempt-${assessmentId}`, assessment_id: assessmentId, user_id: userId,
-      score, completed_at: new Date().toISOString(), overridden_by: null,
-    });
-    return { score, correct_count: answeredCount, total: answeredCount, total_points: answeredCount, demo: true };
-  }
+  if (!supabase || !assessmentId || !userId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const { data, error } = await supabase.rpc("check_assessment_answers", {
     p_assessment_id: assessmentId,
     p_answers: answersByQuestionId,
@@ -1120,12 +1008,7 @@ export async function submitAssessmentAttempt(assessmentId, answersByQuestionId,
 // Certificates - explicitly in-scope for v1, previously entirely unbuilt.
 // See 0120_certificates.sql for the full 8-step workflow this wraps.
 export async function fetchCertificateForCourse(courseId) {
-  if (!supabase || !courseId) {
-    if (courseId === "demo-course-ai-fundamentals") {
-      return { title: "Certificate of AI Fundamentals Completion", passing_score_pct: 70, requires_admin_approval: true };
-    }
-    return null;
-  }
+  if (!supabase || !courseId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const { data, error } = await supabase.from("certificate_templates").select("*").eq("course_id", courseId).maybeSingle();
   if (error) { console.warn("Certificate template fetch warning:", error); return null; }
   return data;
@@ -1139,68 +1022,23 @@ export async function fetchCertificateForCourse(courseId) {
 // meant a learner could pass the demo assessment, click "Request
 // certificate," and be told it failed - a real, confusing dead end in the
 // one environment most people explore this feature in.
-const demoCertificates = new Map();
 
 export async function fetchMyCertificateForCourse(courseId, userId) {
-  if (!supabase || !courseId || !userId) {
-    return demoCertificates.get(`${courseId}:${userId}`) || null;
-  }
+  if (!supabase || !courseId || !userId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const { data, error } = await supabase.from("certificates").select("*").eq("course_id", courseId).eq("user_id", userId).maybeSingle();
   if (error) { console.warn("Certificate fetch warning:", error); return null; }
   return data;
 }
 
 export async function fetchMyCertificates(userId) {
-  let cached = [];
-  try {
-    const raw = localStorage.getItem("trainai_certificates_cache_v1");
-    if (raw) {
-      const all = JSON.parse(raw);
-      cached = all.filter((c) => !userId || c.user_id === userId || c.user_id === "user-current" || c.user_id === "demo-learner");
-    }
-  } catch {}
-
-  const mappedCached = cached.map((c) => ({
-    id: c.id,
-    certificate_number: c.certificate_number || c.certificate_code,
-    certificate_code: c.certificate_code || c.certificate_number,
-    title: c.title || c.course_name || "Certificate of Completion",
-    issued_at: c.issued_at,
-    status: "issued",
-    score_pct: c.score_pct || 100,
-    courses: {
-      title: c.title || c.course_name || "Career Acceleration Programme",
-      category: "Professional Track",
-      instructor: c.organization_name || "Train AI",
-    },
-    certificate_templates: c.certificate_templates || null,
-  }));
-
-  if (!supabase || !userId) return mappedCached;
-
-  try {
-    const { data, error } = await supabase
-      .from("certificates")
-      .select("*, courses(title, category, instructor, cover_image_url), certificate_templates(*)")
-      .eq("user_id", userId)
-      .eq("status", "issued")
-      .order("issued_at", { ascending: false });
-
-    if (error) {
-      console.warn("Certificates fetch warning:", error);
-      return mappedCached;
-    }
-    const live = data || [];
-    const seen = new Set(live.map((l) => l.id || l.certificate_number || l.certificate_code));
-    const unmerged = mappedCached.filter((m) => !seen.has(m.id) && !seen.has(m.certificate_number));
-    return [...unmerged, ...live];
-  } catch {
-    return mappedCached;
-  }
+  if (!supabase || !isRealDatabaseId(userId)) return [];
+  const { data, error } = await supabase.from("certificates").select("*, courses(title, category, instructor, cover_image_url), certificate_templates(*)").eq("user_id", userId).eq("status", "issued").order("issued_at", { ascending: false });
+  if (error) throw error;
+  return data || [];
 }
 
 export async function requestCertificate(courseId) {
-  if (!supabase || !courseId) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !courseId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { data, error } = await supabase.rpc("request_certificate", { p_course_id: courseId });
     if (error) throw error;
@@ -1214,7 +1052,7 @@ export async function requestCertificate(courseId) {
 // reference codebase (CohortStreaksCard.tsx). See 0140_cohort_activity_
 // today.sql - a real, aggregate-only count, never individual learner data.
 export async function fetchCohortActivityToday(cohortId) {
-  if (!supabase) return 3;
+  if (!supabase) return 0;
   if (!cohortId) return 0;
   const { data, error } = await supabase.rpc("get_cohort_activity_today", { check_cohort_id: cohortId });
   if (error) { console.warn("Cohort activity fetch warning:", error); return 0; }
@@ -1226,7 +1064,7 @@ export async function fetchCohortActivityToday(cohortId) {
 // additive, does not gate or change the existing "mark lesson complete"
 // flow at all.
 export async function submitLessonFeedback(userId, lessonId, courseId, { confidence, helpful, needsMoreResources, notes }) {
-  if (!supabase) return { success: true };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase.from("lesson_feedback").upsert({
       user_id: userId, lesson_id: lessonId, course_id: courseId,

@@ -1,5 +1,5 @@
 import { LoadingSkeleton } from "./../../components/common/PageLoadingBoundary.jsx";
-import React, { useState, useContext, useMemo } from "react";
+import React, { useState, useContext, useMemo, useRef } from "react";
 import { TopBar, Tag, ToastContext, Switch, Avatar, exportRowsAsCsv } from "../components/PlatformUI.jsx";
 import { PortalModal } from "../../components/common/PortalModal.jsx";
 import {
@@ -720,6 +720,8 @@ export function OrganizationsScreen({ orgSelector, onSwitchToOrgWorkspace, onLau
   const [deletingOrg, setDeletingOrg] = useState(null);
   const [deleteConfirmInput, setDeleteConfirmInput] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
+  const deletionPending = useRef(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const orgsQuery = useSupabaseQuery(async () => fetchAllOrganizationsWithUserCounts(), []);
   const orgs = orgsQuery.data || [];
@@ -1098,7 +1100,7 @@ export function OrganizationsScreen({ orgSelector, onSwitchToOrgWorkspace, onLau
                           className="ta-btn ta-btn-ghost ta-btn-sm"
                           style={{ color: "var(--danger)" }}
                           title={`Delete ${o.name}`}
-                          onClick={() => { setDeletingOrg(o); setDeleteConfirmInput(""); }}
+                          onClick={() => { setDeleteError(""); setDeletingOrg(o); setDeleteConfirmInput(""); }}
                         >
                           <Trash2 size={13} />
                         </button>
@@ -1191,7 +1193,7 @@ export function OrganizationsScreen({ orgSelector, onSwitchToOrgWorkspace, onLau
                               className="ta-btn ta-btn-ghost ta-btn-sm"
                               style={{ color: "var(--danger)" }}
                               title={`Delete ${o.name}`}
-                              onClick={() => { setDeletingOrg(o); setDeleteConfirmInput(""); }}
+                              onClick={() => { setDeleteError(""); setDeletingOrg(o); setDeleteConfirmInput(""); }}
                             >
                               <Trash2 size={13} /> Delete
                             </button>
@@ -1215,6 +1217,7 @@ export function OrganizationsScreen({ orgSelector, onSwitchToOrgWorkspace, onLau
             currentUserId={currentUserId}
             onTrackOrgLinkUsers={handleTrackOrgLinkUsers}
             onDeleteOrg={(targetOrg) => {
+              setDeleteError("");
               setDeletingOrg(targetOrg);
               setDeleteConfirmInput("");
             }}
@@ -1295,23 +1298,25 @@ export function OrganizationsScreen({ orgSelector, onSwitchToOrgWorkspace, onLau
                   </div>
                   <div style={{ display: "flex", gap: 6, marginBottom: 4 }}>
                     <span style={{ color: "var(--danger)" }}>•</span>
-                    <span>All cohorts, courses, and invite links tied to this organization will be purged.</span>
+                    <span>Organization-owned courses, cohorts, sessions and invite links will be permanently removed.</span>
                   </div>
                   <div style={{ display: "flex", gap: 6 }}>
                     <span style={{ color: "var(--danger)" }}>•</span>
-                    <span>Member accounts will be safely unlinked without losing user login access.</span>
+                    <span>Member accounts and support audit history are preserved. Members keep their login access.</span>
                   </div>
                 </div>
               </div>
 
               <div style={{ marginBottom: 18 }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 500, color: "var(--text-2)", marginBottom: 6 }}>
+                <label htmlFor="organization-delete-confirmation" style={{ display: "block", fontSize: 12, fontWeight: 500, color: "var(--text-2)", marginBottom: 6 }}>
                   Type <strong>{deletingOrg.name}</strong> to confirm deletion:
                 </label>
                 <input
                   type="text"
                   className="ta-input"
                   style={{ width: "100%", height: 38, fontSize: 13 }}
+                  id="organization-delete-confirmation"
+                  disabled={isDeleting}
                   placeholder={deletingOrg.name}
                   value={deleteConfirmInput}
                   onChange={(e) => setDeleteConfirmInput(e.target.value)}
@@ -1319,6 +1324,7 @@ export function OrganizationsScreen({ orgSelector, onSwitchToOrgWorkspace, onLau
                 />
               </div>
 
+              {deleteError && <p role="alert" style={{ color: "var(--danger)", marginBottom: 12 }}>{deleteError}</p>}
               <div className="ta-row ta-gap10" style={{ justifyContent: "flex-end" }}>
                 <button
                   type="button"
@@ -1337,6 +1343,9 @@ export function OrganizationsScreen({ orgSelector, onSwitchToOrgWorkspace, onLau
                   style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
                   disabled={isDeleting || deleteConfirmInput.trim().toLowerCase() !== deletingOrg.name.trim().toLowerCase()}
                   onClick={async () => {
+                    if (deletionPending.current) return;
+                    deletionPending.current = true;
+                    setDeleteError("");
                     setIsDeleting(true);
                     try {
                       const res = await deleteOrganization(deletingOrg.id);
@@ -1349,11 +1358,12 @@ export function OrganizationsScreen({ orgSelector, onSwitchToOrgWorkspace, onLau
                         setDeleteConfirmInput("");
                         orgsQuery.refetch();
                       } else {
-                        showToast(res.error || "Failed to delete organization.");
+                        setDeleteError(res.error || "Failed to delete organization.");
                       }
                     } catch (err) {
-                      showToast(err.message || "Failed to delete organization.");
+                      setDeleteError(err.message || "Failed to delete organization.");
                     } finally {
+                      deletionPending.current = false;
                       setIsDeleting(false);
                     }
                   }}

@@ -29,7 +29,7 @@ export function isMockDataEnabled() {
 
 /**
  * Enable or disable mock data globally
- * @param {boolean} enabled 
+ * @param {boolean} enabled
  */
 export function setMockDataEnabled(enabled) {
   try {
@@ -46,7 +46,7 @@ export function setMockDataEnabled(enabled) {
 export function purgeAllMockData() {
   try {
     localStorage.setItem(STORAGE_KEY, "false");
-    
+
     // Clear all temporary demo and mock states across localStorage
     const keysToRemove = [];
     for (let i = 0; i < localStorage.length; i++) {
@@ -61,6 +61,9 @@ export function purgeAllMockData() {
     localStorage.removeItem("trainai_mock_quizzes");
     localStorage.removeItem("trainai_mock_courses");
     localStorage.removeItem("trainai_demo_mode");
+    // The old issuer cached certificates before the database confirmed them.
+    // Credentials are now read exclusively from the server.
+    localStorage.removeItem("trainai_certificates_cache_v1");
 
     window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: { enabled: false, purged: true } }));
     return true;
@@ -83,11 +86,13 @@ export function restoreMockData() {
 export function subscribeToMockDataChanges(callback) {
   const handler = (e) => callback(e.detail?.enabled ?? isMockDataEnabled());
   window.addEventListener(CHANGE_EVENT, handler);
-  window.addEventListener("storage", (e) => {
+  const storageHandler = (e) => {
     if (e.key === STORAGE_KEY) callback(isMockDataEnabled());
-  });
+  };
+  window.addEventListener("storage", storageHandler);
   return () => {
     window.removeEventListener(CHANGE_EVENT, handler);
+    window.removeEventListener("storage", storageHandler);
   };
 }
 

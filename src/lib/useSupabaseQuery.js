@@ -7,7 +7,7 @@ import { PageLoadingContext } from "../components/common/PageLoadingContext.js";
 // on error). `deps` works like useEffect's dependency array.
 // Secondary cards can set blocksPage:false and display their local skeleton
 // without holding the entire page behind the full-page loading boundary.
-export function useSupabaseQuery(fetcher, deps = [], { blocksPage = true, enabled = true, keepPreviousData = true } = {}) {
+export function useSupabaseQuery(fetcher, deps = [], { blocksPage = true, enabled = true, keepPreviousData = false } = {}) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState(null);

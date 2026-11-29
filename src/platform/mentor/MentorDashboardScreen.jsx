@@ -3,7 +3,7 @@ import { useAssignmentRefresh } from "../../lib/useAssignmentRefresh.js";
 import React, { useState, useContext } from "react";
 import { TopBar, StatCard, Tag, Avatar, ToastContext } from "../components/PlatformUI.jsx";
 import { AnalysisNotesCard } from "../components/AnalysisNotesCard.jsx";
-import { 
+import {
   Users, Layers, CheckCircle2, Calendar, Radio, Star,
   ArrowRight, Video, Clock, AlertTriangle,
   CheckSquare, Square, MessageSquare, ExternalLink, Plus,
@@ -17,12 +17,7 @@ import { isMockDataEnabled } from "../../lib/mockDataManager.js";
 export function MentorDashboardScreen({ mentorId, currentUserId, profileQuery, orgId, orgSelector, onNavigate }) {
   const showToast = useContext(ToastContext);
   const [quickActionOpen, setQuickActionOpen] = useState(false);
-  const [tasks, setTasks] = useState(isMockDataEnabled() ? [
-    { id: 1, text: "Grade pending coursework submissions", done: false, priority: "high" },
-    { id: 2, text: "Prepare Workshop Asset Kit for upcoming cohort", done: true, priority: "normal" },
-    { id: 3, text: "1:1 Clarification session with struggling learners", done: false, priority: "high" },
-    { id: 4, text: "Upload latest study materials & syllabus templates to Resources", done: false, priority: "normal" }
-  ] : []);
+  const [tasks, setTasks] = useState([]);
 
   const aiActionRunning = false;
 
@@ -31,12 +26,12 @@ export function MentorDashboardScreen({ mentorId, currentUserId, profileQuery, o
   useAssignmentRefresh(currentUserId, activeCohortsQuery.refetch);
   const earningsQuery = useSupabaseQuery(async () => mentorId ? fetchMentorEarnings(mentorId) : [], [mentorId]);
   const riskQuery = useSupabaseQuery(async () => currentUserId ? fetchMyLearnerActivityAlerts() : [], [currentUserId]);
-  
+
   const mentorSessions = sessionsQuery.data || [];
   const activeCohorts = activeCohortsQuery.data || [];
   const activeLearnerCount = new Set(mentorSessions.map((s) => s.learner_id).filter(Boolean)).size;
   const cohortsEndingSoonCount = activeCohorts.filter((c) => c.ends_at && new Date(c.ends_at).getTime() - Date.now() < 14 * 86400000).length;
-  
+
   const ratedSessions = mentorSessions.filter((s) => typeof s.rating === "number");
   const avgRating = ratedSessions.length
     ? (ratedSessions.reduce((sum, s) => sum + s.rating, 0) / ratedSessions.length).toFixed(1)
@@ -67,15 +62,15 @@ export function MentorDashboardScreen({ mentorId, currentUserId, profileQuery, o
 
   return (
     <div className="ta-fade">
-      <TopBar 
-        title={`Hello, ${mentorName}`} 
-        sub="Track learner engagement, review cohort progress, and launch live sessions." 
+      <TopBar
+        title={`Hello, ${mentorName}`}
+        sub="Track learner engagement, review cohort progress, and launch live sessions."
         orgSelector={orgSelector}
         onNavigate={onNavigate}
       />
 
       <div className="ta-content" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-        
+
         <div className="ta-hero-banner ta-hero-dark anim-fluid-entrance">
           <div className="tai-glow-cobalt" />
           <div className="ta-hero-inner">
@@ -182,7 +177,7 @@ export function MentorDashboardScreen({ mentorId, currentUserId, profileQuery, o
 
           {/* Left Column: Tasks, Batch Progress & AI Learning Insights */}
           <div style={{ display: "flex", flexDirection: "column", gap: 24, minWidth: 0 }}>
-            
+
             {/* Today's Tasks */}
             <div className="ta-card" style={{ padding: 22 }}>
               <div className="ta-row ta-between" style={{ paddingBottom: 14, borderBottom: "1px solid var(--border)" }}>
@@ -197,15 +192,15 @@ export function MentorDashboardScreen({ mentorId, currentUserId, profileQuery, o
 
               <div className="ta-col ta-gap12 ta-mt16 anim-stagger">
                 {tasks.map(t => (
-                  <div 
-                    key={t.id} 
+                  <div
+                    key={t.id}
                     onClick={() => toggleTask(t.id)}
-                    style={{ 
-                      display: "flex", 
-                      alignItems: "center", 
-                      gap: 12, 
-                      padding: "12px 14px", 
-                      borderRadius: 8, 
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 12,
+                      padding: "12px 14px",
+                      borderRadius: 8,
                       background: t.done ? "var(--surface-2)" : "var(--surface-3)",
                       cursor: "pointer",
                       transition: "all 0.15s ease",
@@ -269,14 +264,14 @@ export function MentorDashboardScreen({ mentorId, currentUserId, profileQuery, o
             </div>
 
             {/* Cohort Diagnostic Insights & Action Plan */}
-            <div className="ta-card" style={{ padding: 22, 
+            <div className="ta-card" style={{ padding: 22,
               background: "var(--surface-2)",
               border: "1px solid var(--border)" }}>
               <div className="ta-row ta-gap8" style={{ color: "#2563EB", fontWeight: 700, fontSize: 14 }}>
                 <Brain size={18} />
                 <span>Cohort Diagnostic &amp; Recommendations</span>
               </div>
-              
+
               <div style={{ fontSize: 13, color: "var(--text-2)", marginTop: 10, lineHeight: 1.55 }}>
                 {studentRisks.length > 0 ? (
                   <>
@@ -289,16 +284,15 @@ export function MentorDashboardScreen({ mentorId, currentUserId, profileQuery, o
                 )}
               </div>
 
-
               <div className="ta-row ta-gap10 ta-mt16" style={{ flexWrap: "wrap" }}>
-                <button 
-                  className="ta-btn ta-btn-primary ta-btn-sm" 
+                <button
+                  className="ta-btn ta-btn-primary ta-btn-sm"
                   disabled={aiActionRunning}
                   onClick={handleRunAiSession}
                 >
                   {aiActionRunning ? "Scheduling workshop..." : "Schedule clarification workshop"}
                 </button>
-                <button 
+                <button
                   className="ta-btn ta-btn-outline ta-btn-sm"
                   onClick={() => onNavigate?.("cohorts")}
                 >
@@ -311,7 +305,7 @@ export function MentorDashboardScreen({ mentorId, currentUserId, profileQuery, o
 
           {/* Right Column: Learner Activity Alerts & My Schedule */}
           <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-            
+
             {/* Learner Activity Alerts */}
             <div className="ta-card" style={{ padding: 22 }}>
               <div className="ta-row ta-between" style={{ paddingBottom: 14, borderBottom: "1px solid var(--border)" }}>
@@ -347,8 +341,8 @@ export function MentorDashboardScreen({ mentorId, currentUserId, profileQuery, o
 
                     <div className="ta-row ta-gap8" style={{ flexShrink: 0 }}>
                       <Tag tone={s.riskTone}>{s.risk}</Tag>
-                      <button 
-                        className="ta-btn ta-btn-ghost ta-btn-sm" 
+                      <button
+                        className="ta-btn ta-btn-ghost ta-btn-sm"
                         title="Send direct message"
                         onClick={() => onNavigate && onNavigate("messages")}
                         style={{ padding: "4px 8px" }}
@@ -375,10 +369,10 @@ export function MentorDashboardScreen({ mentorId, currentUserId, profileQuery, o
 
               {/* Adaptive Liquid Glass Live Stream Card */}
               {activeLiveSession && (
-                <div style={{ 
+                <div style={{
                   marginTop: 16,
-                  padding: 16, 
-                  borderRadius: 12, 
+                  padding: 16,
+                  borderRadius: 12,
                   background: "var(--surface)",
                   color: "var(--text)",
                   border: "1px solid var(--border)",

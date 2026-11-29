@@ -963,7 +963,7 @@ export async function joinStudyGroup({ studyGroupId, userId }) {
 }
 
 export async function leaveStudyGroup({ studyGroupId, userId }) {
-  if (!supabase || !studyGroupId) return { success: true };
+  if (!supabase || !studyGroupId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
 
   let actualUserId = userId;
   if (!actualUserId) {
@@ -1616,7 +1616,6 @@ export async function fetchMyMysteryBoxes(userId) {
   return data || [];
 }
 
-
 // Cohort "Assigned Courses" and "Members" - PRD Section 7.4 explicitly
 // lists both as required cohort structure ("Cohorts - Discussion,
 // Sessions, Resources, Assigned Courses and Members"). Confirmed a real
@@ -1848,7 +1847,7 @@ export async function createStudyGroup({ organizationId, name, description, cour
 }
 
 export async function updateStudyGroup(groupId, patch) {
-  if (!supabase || !groupId) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !groupId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase.from("study_groups").update(patch).eq("id", groupId);
     if (error) throw error;
@@ -1859,7 +1858,7 @@ export async function updateStudyGroup(groupId, patch) {
 }
 
 export async function removeStudyGroupMember(groupId, userId) {
-  if (!supabase || !groupId || !userId) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !groupId || !userId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase.from("study_group_members").delete().eq("group_id", groupId).eq("user_id", userId);
     if (error) throw error;
@@ -1888,7 +1887,7 @@ export async function fetchMyManagedStudyGroups(userId) {
 }
 
 export async function updateStudyGroupDetails(groupId, patch) {
-  if (!supabase || !groupId) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !groupId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase.from("study_groups").update(patch).eq("id", groupId);
     if (error) throw error;

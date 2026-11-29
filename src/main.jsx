@@ -4,6 +4,9 @@ import "./index.css";
 import App from "./App.jsx";
 import ErrorBoundary from "./components/common/ErrorBoundary.jsx";
 import LoadingScreen from "./components/common/LoadingScreen.jsx";
+import { purgeAllMockData } from "./lib/mockDataManager.js";
+
+purgeAllMockData();
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

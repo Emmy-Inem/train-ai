@@ -1,17 +1,16 @@
+import { deleteOrganizationWithClient } from "../organizationDeletion.js";
 import { cohortSessionPayload } from '../cohortSessionDraft.js';
-import { supabase, activeProject } from "../supabaseClient.js";
+import { supabase } from "../supabaseClient.js";
 import { fetchMemberLearningInterests } from "./capProgram.js";
 import { sharePendingRead } from "../pendingReads.js";
 import { saveCourseLessons } from "../lessonPersistence.js";
 import { fetchProfilesByUserIds } from "./schemaHelper.js";
-import { isRealDatabaseId, isMockDataEnabled } from "../mockDataManager.js";
+import { isRealDatabaseId } from "../mockDataManager.js";
 import { resolveOrganizationId } from "./dataReferences.js";
-import { DEMO_PROJECT_DATA, DEMO_LEARNERS, DEMO_INSTRUCTORS, DEMO_COURSES, DEMO_ENROLLMENTS, DEMO_CERTIFICATES, DEMO_COHORT, DEMO_STUDY_GROUP, demoTotalUsersBreakdown, demoTopCourses, demoSkillGapsDetail, demoLearnerProgressOverview } from "./demoData.js";
 import { getCanonicalDomain } from "../../services/emailService.js";
 import { calculateCohortProgress, assignCourseToCohortOrLearners, unassignCohortCourse } from "./cohorts.js";
-import { getReferralSignupsRoster, getLinkClicksRoster, BASELINE_CONFIRMED_REFERRAL_SIGNUPS, PUBLIC_ORGANIZATIONS_DIRECTORY, isDemoOrganization } from "./organizations.js";
+import { getReferralSignupsRoster, getLinkClicksRoster, PUBLIC_ORGANIZATIONS_DIRECTORY } from "./organizations.js";
 export { assignCourseToCohortOrLearners, unassignCohortCourse };
-
 
 // Admin-scoped queries. RLS (up_select_org_admin in 0006_rls_policies.sql)
 // restricts these to members of the caller's own organization automatically
@@ -20,20 +19,7 @@ export { assignCourseToCohortOrLearners, unassignCohortCourse };
 
 export async function fetchCurrentUserProfile(userId) {
   if (!userId) return null;
-  if (!supabase || !isRealDatabaseId(userId)) {
-    let saved = null;
-    try { saved = JSON.parse(localStorage.getItem("trainai_active_session_v1") || "null"); } catch { /* ignore */ }
-    const role = saved?.user?.user_metadata?.role || saved?.role || (userId.includes("instructor") ? "mentor" : userId.includes("manager") ? "manager" : userId.includes("admin") ? "admin" : "learner");
-    const isSara = userId.includes("sara") || (typeof window !== "undefined" && window.location?.search?.includes("sara"));
-    const orgId = isSara ? "sara-org-1" : "demo-org-id";
-    return {
-      id: userId || "demo-learner-1",
-      organization_id: orgId,
-      role,
-      display_name: role === "admin" ? "Demo Admin" : role === "mentor" ? "Demo Instructor" : role === "manager" ? "Demo Manager" : "Demo Learner",
-      manager_id: role === "learner" ? "demo-manager-id" : null,
-    };
-  }
+  if (!supabase || !isRealDatabaseId(userId)) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   let { data, error } = await supabase.from("user_profiles").select("*").eq("id", userId).maybeSingle();
   if (error) throw error;
 
@@ -155,7 +141,7 @@ export async function updateUserDisplayName(userId, displayName) {
 // underlying column never existed at all. See
 // 0143_weekly_lesson_goal.sql.
 export async function updateWeeklyGoal(userId, goal) {
-  if (!supabase) return { success: true };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   if (!userId || !goal || goal < 1) return { success: false, error: "Choose a valid weekly goal." };
   try {
     const { error } = await supabase.from("user_profiles").update({ weekly_lesson_goal: goal }).eq("id", userId);
@@ -228,75 +214,6 @@ export function matchesDateRangeFilter(dateValue, preset = "all", dateFrom = "",
     if (!Number.isNaN(toTs) && ts > toTs) return false;
   }
   return true;
-}
-
-function generateDemoOrgMembers(organizationId, baseOrigin) {
-  const dayMs = 86400000;
-  const isSara = !organizationId || String(organizationId).toLowerCase().includes("sara") || organizationId === "demo-org-id";
-  const orgSlug = isSara ? "sara-foundation" : "tech-learning";
-  const orgName = isSara ? "Sara Foundation Africa" : "Tech Learning";
-  const effectiveOrgId = organizationId || (isSara ? "sara-org-1" : "org-tech-learning");
-
-  const demoLearners = DEMO_LEARNERS.map((l, idx) => {
-    const daysAgo = [0, 3, 12, 24, 48, 75][idx % 6];
-    const joinedAt = new Date(Date.now() - daysAgo * dayMs).toISOString();
-    const joinSource = idx % 4 === 3 ? "email_invite" : "shareable_link";
-    return {
-      id: l.id,
-      display_name: l.name,
-      email: l.email,
-      role: "learner",
-      status: "active",
-      joined_at: joinedAt,
-      created_at: joinedAt,
-      last_active_at: new Date(Date.now() - (idx % 5) * 3600000 * 6).toISOString(),
-      organization_id: effectiveOrgId,
-      organization_name: orgName,
-      organization_slug: orgSlug,
-      join_source: joinSource,
-      referral_slug: orgSlug,
-      referral_link: `${baseOrigin}/?join=${orgSlug}`,
-    };
-  });
-  const demoInstructors = DEMO_INSTRUCTORS.map((i, idx) => {
-    const joinedAt = new Date(Date.now() - (10 + idx * 14) * dayMs).toISOString();
-    return {
-      id: i.id,
-      display_name: i.name,
-      email: i.email || `${i.name.toLowerCase().replace(/\s+/g, ".")}@gmail.com`,
-      role: "mentor",
-      status: "active",
-      joined_at: joinedAt,
-      created_at: joinedAt,
-      last_active_at: new Date().toISOString(),
-      organization_id: effectiveOrgId,
-      organization_name: orgName,
-      organization_slug: orgSlug,
-      join_source: "email_invite",
-      referral_slug: orgSlug,
-      referral_link: `${baseOrigin}/?join=${orgSlug}`,
-    };
-  });
-  return [
-    ...demoLearners,
-    ...demoInstructors,
-    {
-      id: "demo-manager-id",
-      display_name: "Demo Manager",
-      email: "manager@gmail.com",
-      role: "manager",
-      status: "active",
-      joined_at: new Date(Date.now() - 20 * dayMs).toISOString(),
-      created_at: new Date(Date.now() - 20 * dayMs).toISOString(),
-      last_active_at: new Date().toISOString(),
-      organization_id: effectiveOrgId,
-      organization_name: orgName,
-      organization_slug: orgSlug,
-      join_source: "direct",
-      referral_slug: orgSlug,
-      referral_link: `${baseOrigin}/?join=${orgSlug}`,
-    },
-  ];
 }
 
 export async function fetchOrgMembers(organizationId) {
@@ -375,79 +292,12 @@ async function loadOrgMembers(organizationId) {
 
   const rosterMembers = getReferralSignupsRoster(organizationId, resolvedOrgInfo);
   const clickMembers = getLinkClicksRoster(organizationId, resolvedOrgInfo);
-  const demoMembers = generateDemoOrgMembers(organizationId, baseOrigin);
 
   if (supabase && organizationId && organizationId !== "demo-org-id" && !isRealDatabaseId(resolvedOrgUuid)) {
     throw new Error("Could not find the selected organization in the directory.");
   }
 
-  if (!supabase || organizationId === "demo-org-id" || !isRealDatabaseId(resolvedOrgUuid)) {
-    const seen = new Set();
-    const combined = [];
-    for (const rm of rosterMembers) {
-      const id = rm.id || rm.user_id;
-      if (id && !seen.has(id)) {
-        combined.push(rm);
-        seen.add(id);
-      }
-    }
-    for (const cm of clickMembers) {
-      const id = cm.id || cm.user_id;
-      if (id && !seen.has(id)) {
-        combined.push(cm);
-        seen.add(id);
-      }
-    }
-    for (const d of demoMembers) {
-      if (d.id && !seen.has(d.id)) {
-        combined.push(d);
-        seen.add(d.id);
-      }
-    }
-
-    const orgSlug = resolvedOrgInfo?.slug || (String(organizationId || "").includes("sara") ? "sara-foundation" : "tech-learning");
-    const isSara = orgSlug.includes("sara") || organizationId === "sara-org-1";
-    const defaultDomain = "gmail.com";
-
-    return combined.map((p) => {
-      const hasEmail = Boolean(p.email && p.email.includes("@"));
-      const isLinkClicked = p.status === "link_clicked" && !hasEmail;
-      const effectiveStatus = hasEmail && p.status === "link_clicked" ? "active" : (p.status || "active");
-      const effectiveEmail = isLinkClicked
-        ? null
-        : (p.email || (p.display_name ? `${p.display_name.toLowerCase().replace(/[^a-z0-9]/g, ".")}@${defaultDomain}` : null));
-
-      const isStock = typeof p.avatar_url === "string" && /(?:unsplash\.com|pexels\.com|pravatar\.cc|randomuser\.me|picsum\.photos|ui-avatars\.com|dicebear\.com)/i.test(p.avatar_url);
-      const isStockAvatar = typeof p.avatar === "string" && /(?:unsplash\.com|pexels\.com|pravatar\.cc|randomuser\.me|picsum\.photos|ui-avatars\.com|dicebear\.com)/i.test(p.avatar);
-
-      const cleanDisplayName =
-        p.display_name && !p.display_name.startsWith("Prospective Student")
-          ? p.display_name
-          : (hasEmail && effectiveEmail
-              ? effectiveEmail.split("@")[0].replace(/[._-]/g, " ").replace(/\b\w/g, (l) => l.toUpperCase())
-              : (effectiveStatus === "link_clicked" ? "Prospective Student (Link Visitor)" : "Member"));
-
-      const rawRefLink = p.referral_link || `/?join=${orgSlug}`;
-      const fullRefLink = rawRefLink.startsWith("http")
-        ? rawRefLink
-        : `${baseOrigin}${rawRefLink.startsWith("/") ? "" : "/"}${rawRefLink}`;
-
-      return {
-        ...p,
-        email: effectiveEmail,
-        avatar: isStockAvatar ? null : (p.avatar || null),
-        avatar_url: isStock ? null : (p.avatar_url || null),
-        status: effectiveStatus,
-        display_name: cleanDisplayName,
-        organization_id: p.organization_id || resolvedOrgUuid || organizationId,
-        organization_slug: p.organization_slug || orgSlug,
-        join_source: p.join_source || "shareable_link",
-        referral_slug: p.organization_slug || orgSlug,
-        referral_link: fullRefLink,
-        cohort_name: p.cohort_name || (effectiveStatus === "link_clicked" ? "Awaiting Signup" : null),
-      };
-    });
-  }
+  if (!supabase || organizationId === "demo-org-id" || !isRealDatabaseId(resolvedOrgUuid)) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
 
   const directoryRead = resolvedOrgUuid
     ? supabase.rpc("list_organization_users", { p_organization_id: resolvedOrgUuid }).then(r => r, error => ({ error }))
@@ -742,20 +592,7 @@ export async function fetchUsersInOrg(organizationId, { includeCandidates = fals
     }))
   ];
 
-  const demo = [
-    ...DEMO_LEARNERS.map((l) => ({ id: l.id, name: l.name, email: l.email || "", initials: l.initials, role: "learner" })),
-    ...DEMO_INSTRUCTORS.map((i) => ({ id: i.id, name: i.name, email: i.email || "", initials: i.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase(), role: "instructor" })),
-    { id: "demo-manager-id", name: "Demo Manager", email: "manager@gmail.com", initials: "DM", role: "manager" },
-  ];
-
-  if (!supabase || organizationId === "demo-org-id") {
-    const seen = new Set();
-    const list = [];
-    for (const u of [...rosterMapped, ...demo]) {
-      if (!seen.has(u.id)) { list.push(u); seen.add(u.id); }
-    }
-    return list;
-  }
+  if (!supabase || organizationId === "demo-org-id") { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
 
   // Primary path: fetchOrgMembers combines user_profiles, organization_members,
   // invited members, and referral rosters with verified display names and emails
@@ -855,7 +692,7 @@ export async function fetchMentorApplications(organizationId) {
 }
 
 export async function fetchOrgInstructorsMonitor(organizationId) {
-  if (!supabase) return DEMO_INSTRUCTORS.map((i) => ({ id: i.id, user_id: i.id, display_name: i.name, is_active: i.isActive, sessions_completed: i.sessionsCompleted, rating: i.rating }));
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const orgFilter = (organizationId && organizationId !== "demo-org-id") ? organizationId : null;
   let query = supabase.from("mentors").select("*");
   if (orgFilter) query = query.eq("organization_id", orgFilter);
@@ -902,14 +739,7 @@ export async function fetchCohorts(organizationId) {
 }
 
 export async function fetchComplianceAssignments(organizationId) {
-  if (!supabase) {
-    const now = Date.now();
-    return [
-      { id: "demo-ca-1", user_id: "demo-learner-1", course_id: "demo-course-compliance-101", status: "completed", due_at: new Date(now - 5 * 86400000).toISOString(), completed_at: new Date(now - 6 * 86400000).toISOString(), courses: { title: "Workplace Compliance 101", category: "Compliance" }, user_profiles: { display_name: "Amara Chen" } },
-      { id: "demo-ca-2", user_id: "demo-learner-5", course_id: "demo-course-compliance-101", status: "overdue", due_at: new Date(now - 3 * 86400000).toISOString(), completed_at: null, courses: { title: "Workplace Compliance 101", category: "Compliance" }, user_profiles: { display_name: "Fatima Diallo" } },
-      { id: "demo-ca-3", user_id: "demo-learner-6", course_id: "demo-course-compliance-101", status: "overdue", due_at: new Date(now - 10 * 86400000).toISOString(), completed_at: null, courses: { title: "Workplace Compliance 101", category: "Compliance" }, user_profiles: { display_name: "Liam Torres" } },
-    ];
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const { data, error } = await supabase
     .from("compliance_assignments")
     .select("*, courses(title, category)")
@@ -960,12 +790,7 @@ export async function removeComplianceAssignment(id) {
 // super_admin - there is no client-side course-id filtering to get wrong
 // here, same pattern as the org-admin queries at the top of this file.
 export async function fetchCourseApplications(courseId) {
-  if (!supabase) {
-    if (courseId && courseId !== "demo-course-ai-fundamentals") return [];
-    return [
-      { id: "demo-app-1", course_id: "demo-course-ai-fundamentals", user_id: "demo-learner-8", status: "pending", created_at: new Date().toISOString(), courses: { title: "AI Fundamentals" }, user_profiles: { display_name: "Sofia Kim" } },
-    ];
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   let query = supabase.from("course_applications").select("*, courses(title)").order("created_at", { ascending: false });
   if (courseId) query = query.eq("course_id", courseId);
   const { data, error } = await query;
@@ -983,29 +808,7 @@ export async function fetchCourseApplications(courseId) {
 // fetchAllPlatformLearners above - whichever query the caller's role is
 // actually allowed to see comes back with real rows, the other with none.
 export async function fetchCourseEnrolledLearners(courseId) {
-  if (!supabase) {
-    // Same real course IDs as fetchCourses() above - keeping these
-    // aligned matters here specifically because this function backs the
-    // "Give Certificate" learner picker; a mismatched ID would show an
-    // empty picker for a course that visibly has enrolled students.
-    const byCourse = {
-      "demo-course-ai-fundamentals": [
-        { userId: "demo-learner-1", name: "Amara Chen", progress: 100 }, { userId: "demo-learner-2", name: "David Osei", progress: 85 },
-        { userId: "demo-learner-3", name: "Priya Nair", progress: 60 }, { userId: "demo-learner-4", name: "Marcus Webb", progress: 100 },
-        { userId: "demo-learner-5", name: "Fatima Diallo", progress: 30 }, { userId: "demo-learner-6", name: "Liam Torres", progress: 15 },
-        { userId: "demo-learner-7", name: "Ngozi Adeyemi", progress: 100 }, { userId: "demo-learner-8", name: "Sofia Kim", progress: 45 },
-      ],
-      "demo-course-compliance-101": [
-        { userId: "demo-learner-1", name: "Amara Chen", progress: 100 }, { userId: "demo-learner-2", name: "David Osei", progress: 100 },
-        { userId: "demo-learner-3", name: "Priya Nair", progress: 100 }, { userId: "demo-learner-4", name: "Marcus Webb", progress: 100 },
-      ],
-      "demo-course-external-leadership": [
-        { userId: "demo-learner-1", name: "Amara Chen", progress: 100 }, { userId: "demo-learner-2", name: "David Osei", progress: 40 },
-        { userId: "demo-learner-7", name: "Ngozi Adeyemi", progress: 100 },
-      ],
-    };
-    return byCourse[courseId] || [];
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   if (!courseId) return [];
   const [{ data: direct }, { data: viaInstructorView }] = await Promise.all([
     supabase.from("course_enrollments").select("user_id, progress_percentage, enrolled_at, completed_at").eq("course_id", courseId),
@@ -1048,107 +851,20 @@ export async function decideCourseApplication({ applicationId, userId, courseId,
 // only returns every row here if is_super_admin(auth.uid()) is true; a
 // non-super-admin calling this gets back just their own organization's row.
 export async function fetchAllOrganizations() {
-  let list = [];
-  if (!supabase) {
-    const projData = DEMO_PROJECT_DATA[activeProject] || DEMO_PROJECT_DATA.digital_training;
-    list = [...(projData.orgs || [])];
-  } else {
-    try {
-      const { data, error } = await supabase
-        .from("organizations")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (error) {
-        console.warn("fetchAllOrganizations query warning:", error);
-      }
-      if (Array.isArray(data)) {
-        list = [...data];
-      }
-    } catch (e) {
-      console.warn("fetchAllOrganizations error:", e);
-    }
-  }
-
-  // Ensure canonical organizations (Sara Foundation Africa, Train AI LTD, Tech Learning) are always present
-  if (Array.isArray(PUBLIC_ORGANIZATIONS_DIRECTORY)) {
-    for (const p of PUBLIC_ORGANIZATIONS_DIRECTORY) {
-      const pSlug = String(p.slug || "").toLowerCase();
-      const pId = String(p.id || "").toLowerCase();
-      const exists = list.some(o => {
-        const oSlug = String(o?.slug || "").toLowerCase();
-        const oId = String(o?.id || "").toLowerCase();
-        return oSlug === pSlug || oId === pId;
-      });
-      if (!exists) {
-        list.push({
-          id: p.id,
-          name: p.name,
-          slug: p.slug,
-          status: "active",
-          subscription_tier: p.subscription_tier || "enterprise",
-          created_at: p.created_at || "2025-01-15T00:00:00.000Z",
-          user_count: p.user_count || 1420,
-          max_users: p.max_users || 350,
-          seats: p.seats || 350,
-        });
-      }
-    }
-  }
-
-  return list;
+  if (!supabase) return [];
+  const { data, error } = await supabase.from("organizations").select("*").order("created_at", { ascending: false });
+  if (error) throw error;
+  return data || [];
 }
 
 export async function fetchRecentOrganizations(limit = 4) {
-  let orgs = [];
-  if (!supabase) {
-    const projData = DEMO_PROJECT_DATA[activeProject] || DEMO_PROJECT_DATA.digital_training;
-    orgs = (projData.orgs || []).map(o => ({
-      id: o.id,
-      name: o.name,
-      tier: o.subscription_tier,
-      users: o.user_count || 0,
-      status: o.status,
-      created: new Date(o.created_at).toLocaleDateString("en-US", { month: "short", year: "numeric" }),
-    }));
-  } else {
-    try {
-      const { data, error } = await supabase
-        .from("organizations")
-        .select("id, name, subscription_tier, status, created_at")
-        .order("created_at", { ascending: false })
-        .limit(limit * 2);
-      if (!error && Array.isArray(data)) {
-        orgs = await Promise.all(data.map(async (o) => {
-          const { count } = await supabase.from("user_profiles").select("id", { count: "exact", head: true }).eq("organization_id", o.id);
-          return {
-            id: o.id,
-            name: o.name,
-            tier: o.subscription_tier,
-            users: count || 0,
-            status: o.status,
-            created: new Date(o.created_at).toLocaleDateString("en-US", { month: "short", year: "numeric" }),
-          };
-        }));
-      }
-    } catch (e) {
-      console.warn("fetchRecentOrganizations warning:", e);
-    }
-  }
-
-  // Ensure Sara Foundation is always present in recent
-  const hasSara = orgs.some(o => String(o?.name || "").toLowerCase().includes("sara"));
-  if (!hasSara) {
-    orgs.unshift({
-      id: "sara-org-1",
-      name: "Sara Foundation Africa",
-      tier: "enterprise",
-      users: 1420,
-      status: "active",
-      created: "Jan 2025",
-    });
-  }
-
-  return orgs.slice(0, limit);
+  const organizations = await fetchAllOrganizations();
+  return Promise.all(organizations.slice(0, limit).map(async org => {
+    const { count, error } = await supabase.from("organization_members").select("user_id", { count: "exact", head: true }).eq("organization_id", org.id);
+    if (error) throw error;
+    return { id: org.id, name: org.name, tier: org.subscription_tier, users: count || 0, status: org.status,
+      created: new Date(org.created_at).toLocaleDateString("en-US", { month: "short", year: "numeric" }) };
+  }));
 }
 
 export async function fetchAllOrganizationsWithUserCounts() {
@@ -1157,16 +873,7 @@ export async function fetchAllOrganizationsWithUserCounts() {
       ? window.location.origin
       : "https://trainailtd.com";
 
-  let orgs;
-  if (supabase) {
-    // Keep real database errors visible to the caller. Showing demo organizations
-    // after an RLS or network failure made the owner directory look valid while
-    // hiding the actual organizations and their member lists.
-    orgs = await fetchAllOrganizations();
-  } else {
-    const projData = DEMO_PROJECT_DATA[activeProject] || DEMO_PROJECT_DATA.digital_training;
-    orgs = projData.orgs || [];
-  }
+  const orgs = await fetchAllOrganizations();
 
   const enriched = await Promise.all(orgs.map(async (o) => {
     let dbCount = 0;
@@ -1267,50 +974,14 @@ export async function updateOrganization(orgId, patch) {
 }
 
 export async function deleteOrganization(orgId) {
-  if (!supabase || !orgId) return { success: false, error: "Not available in offline/demo mode." };
-  try {
-    // 1. Try secure RPC delete first
-    const { data, error } = await supabase.rpc("delete_organization", { p_org_id: orgId });
-    if (!error && data?.success !== false) {
-      return { success: true, data };
-    }
-    if (error && !error.message?.includes("function") && !error.message?.includes("schema cache")) {
-      throw error;
-    }
-
-    // 2. Fallback direct cascading delete if RPC is still being propagated
-    await supabase.from("user_profiles").update({ organization_id: null }).eq("organization_id", orgId);
-    await supabase.from("organization_members").delete().eq("organization_id", orgId);
-    await supabase.from("user_invitations").delete().eq("organization_id", orgId);
-    await supabase.from("organization_feature_flags").delete().eq("organization_id", orgId);
-    await supabase.from("organization_subscriptions").delete().eq("organization_id", orgId);
-    await supabase.from("seat_purchases").delete().eq("organization_id", orgId);
-    await supabase.from("courses").update({ organization_id: null }).eq("organization_id", orgId);
-    const { error: delErr } = await supabase.from("organizations").delete().eq("id", orgId);
-    if (delErr) throw delErr;
-    return { success: true };
-  } catch (e) {
-    return { success: false, error: e?.message || "Could not delete organization." };
-  }
+  return deleteOrganizationWithClient(supabase, orgId);
 }
 
 export async function fetchOrganizationById(orgId) {
-  if (!supabase) {
-    const projData = DEMO_PROJECT_DATA[activeProject] || DEMO_PROJECT_DATA.digital_training;
-    const found = projData.orgs?.find(o => o.id === orgId);
-    if (found) return found;
-    return projData.orgs?.[0] || { id: "demo-org-id", name: "Sara Foundation Africa", status: "active", subscription_tier: "enterprise", max_users: 350, seats: 350 };
-  }
-  try {
-    if (orgId && orgId !== "demo-org-id") {
-      const { data, error } = await supabase.from("organizations").select("*").eq("id", orgId).maybeSingle();
-      if (!error && data) return data;
-    }
-    const { data: firstOrg } = await supabase.from("organizations").select("*").limit(1).maybeSingle();
-    return firstOrg || { id: orgId || "default-org", name: "Train AI Organization", status: "active", subscription_tier: "enterprise" };
-  } catch (e) {
-    return null;
-  }
+  if (!supabase || !isRealDatabaseId(orgId)) return null;
+  const { data, error } = await supabase.from("organizations").select("*").eq("id", orgId).maybeSingle();
+  if (error) throw error;
+  return data || null;
 }
 
 export async function fetchPlatformSettings() {
@@ -1321,10 +992,7 @@ export async function fetchPlatformSettings() {
 }
 
 export async function fetchOrgAIUsageStats(organizationId) {
-  if (!supabase) {
-    const projData = DEMO_PROJECT_DATA[activeProject] || DEMO_PROJECT_DATA.digital_training;
-    return projData.aiUsage || { total: 12, last7d: 12, last30d: 12 };
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const orgFilter = (organizationId && organizationId !== "demo-org-id") ? organizationId : null;
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -1341,10 +1009,7 @@ export async function fetchOrgAIUsageStats(organizationId) {
 }
 
 export async function fetchAIUsageStats() {
-  if (!supabase) {
-    const projData = DEMO_PROJECT_DATA[activeProject] || DEMO_PROJECT_DATA.digital_training;
-    return projData.aiUsage;
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
   const [{ count: total }, { count: last7d }, { count: last30d }] = await Promise.all([
@@ -1361,10 +1026,7 @@ export async function fetchAIUsageStats() {
 // Organisation Inquiry), just never surfaced anywhere at the platform
 // level. No new table; this aggregates what already exists.
 export async function fetchWebsitePerformanceStats() {
-  if (!supabase) {
-    const projData = DEMO_PROJECT_DATA[activeProject] || DEMO_PROJECT_DATA.digital_training;
-    return projData.websiteStats;
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
   const [
     { count: demoRequestsTotal }, { count: demoRequestsNew }, { count: demoRequestsRecent },
@@ -1388,10 +1050,7 @@ export async function fetchWebsitePerformanceStats() {
 }
 
 export async function fetchPlatformOverviewStats() {
-  if (!supabase) {
-    const projData = DEMO_PROJECT_DATA[activeProject] || DEMO_PROJECT_DATA.digital_training;
-    return projData.stats;
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const [{ count: orgs }, { count: users }, { count: activeUsers }, { count: courses }, { count: enrollments }, { count: pendingInvites }] = await Promise.all([
     supabase.from("organizations").select("id", { count: "exact", head: true }),
@@ -1412,10 +1071,7 @@ export async function fetchPlatformOverviewStats() {
 }
 
 export async function fetchRecentPlatformActivity(limit = 6) {
-  if (!supabase) {
-    const projData = DEMO_PROJECT_DATA[activeProject] || DEMO_PROJECT_DATA.digital_training;
-    return projData.activity.slice(0, limit);
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const { data, error } = await supabase
     .from("safe_admin_audit_log")
     .select("*")
@@ -1448,16 +1104,8 @@ export async function upsertPlatformSetting({ key, value, type = "string", descr
    ========================================================================= */
 
 export async function fetchOrgDashboardStats(organizationId) {
-  const DEMO_STATS = {
-    activeStudents: 142,
-    cohorts: 6,
-    courses: 18,
-    mentors: 12,
-    otherUsers: 8,
-    completionRate: 84,
-    avgCompletedCourses: 2.8,
-  };
-  if (!supabase) return DEMO_STATS;
+
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   if (!organizationId || organizationId === "demo-org-id") return { activeStudents: 0, cohorts: 0, courses: 0, mentors: 0, otherUsers: 0, totalMembers: 0, completionRate: 0, avgCompletedCourses: 0 };
   const orgId = await resolveOrganizationId(organizationId);
   const members = await fetchOrgMembers(orgId);
@@ -1483,7 +1131,7 @@ export async function fetchOrgDashboardStats(organizationId) {
 }
 
 export async function fetchTodaysTasks(organizationId) {
-  if (!supabase) return { mentorApplications: 3, pendingInvitations: 5, moderationQueue: 2 };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const orgFilter = (organizationId && organizationId !== "demo-org-id") ? organizationId : null;
 
@@ -1531,7 +1179,7 @@ export async function fetchCohortProgressSummary(organizationId) {
     let query = supabase.from("cohorts").select("id, name, starts_at, ends_at, status, is_archived");
     if (orgFilter) query = query.eq("organization_id", orgFilter);
     const { data: cohorts, error } = await query;
-    
+
     if (error) throw error;
     if (!cohorts || cohorts.length === 0) return [];
 
@@ -1793,43 +1441,7 @@ export async function updateOrgMemberStatus(userId, organizationId, status) {
    ========================================================================= */
 
 export async function fetchCourses() {
-  if (!supabase) {
-    // A real, confirmed gap: this is a completely separate function from
-    // fetchPublishedCourses() (the learner-facing catalog) - Content &
-    // Courses (admin) and My Courses (instructor) both call this one
-    // specifically, and it returned nothing at all in demo mode, meaning
-    // there was genuinely no course to click into and no way to reach
-    // the Assessment Grading / Certificates tabs underneath it.
-    //
-    // Uses the exact same three courses and IDs as
-    // fetchPublishedCourses() in lib/api/learner.js, rather than a
-    // separate, differently-IDed demo set - fetchCertificateForCourse()
-    // and the assessment demo data both specifically key off
-    // "demo-course-ai-fundamentals", so a mismatched ID here would have
-    // shown the course but left its Assessment/Certificate tabs empty
-    // again, just one click deeper.
-    const now = new Date().toISOString();
-    return [
-      {
-        id: "demo-course-ai-fundamentals", title: "AI Fundamentals", category: "AI", level: "beginner",
-        duration_hours: 4, is_published: true, course_source: "internal", instructor_id: "demo-instructor-1",
-        lessons: [{ id: "l1", title: "What is AI, really?", order_index: 0 }, { id: "l2", title: "AI in your daily workflow", order_index: 1 }],
-        enrollment_count: 8, created_at: now,
-      },
-      {
-        id: "demo-course-compliance-101", title: "Workplace Compliance 101", category: "Compliance", level: "beginner",
-        duration_hours: 2, is_published: true, course_source: "internal", instructor_id: "demo-instructor-1",
-        lessons: [{ id: "l3", title: "Key policies overview", order_index: 0 }],
-        enrollment_count: 4, created_at: now,
-      },
-      {
-        id: "demo-course-external-leadership", title: "Leadership Essentials", category: "Leadership", level: "intermediate",
-        duration_hours: 6, is_published: true, course_source: "external", instructor_id: null,
-        lessons: [{ id: "l4", title: "Leading without authority", order_index: 0 }],
-        enrollment_count: 3, created_at: now,
-      },
-    ];
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const { data, error } = await supabase
     .from("courses")
     .select("*, lessons(*)")
@@ -1933,40 +1545,8 @@ export async function replaceCourseLessons(courseId, lessons) {
 }
 
 export async function fetchLearningPathsAdmin(orgId) {
-  const DEMO_PATHS = [
-    {
-      id: "demo-path-1",
-      title: "New Hire Foundations",
-      description: "The core courses every new hire completes in their first month.",
-      level: "beginner",
-      category: "Onboarding",
-      isPublished: true,
-      courseIds: ["demo-course-ai-fundamentals", "demo-course-compliance-101"],
-      courseTitles: ["AI Fundamentals", "Workplace Compliance 101"],
-    },
-    {
-      id: "demo-path-2",
-      title: "AI Engineer Track",
-      description: "Master LLM orchestration, RAG architectures, and fine-tuning models.",
-      level: "advanced",
-      category: "Engineering",
-      isPublished: true,
-      courseIds: ["demo-course-llm-arch", "demo-course-rag-mastery"],
-      courseTitles: ["LLM Architecture & Fine-Tuning", "Advanced RAG & Vector Databases"],
-    },
-    {
-      id: "demo-path-3",
-      title: "Product Manager Leadership",
-      description: "Essential framework for product strategy, data analytics, and team leadership.",
-      level: "intermediate",
-      category: "Product Management",
-      isPublished: true,
-      courseIds: ["demo-course-pm-intro"],
-      courseTitles: ["Product Analytics 101"],
-    }
-  ];
 
-  if (!supabase) return DEMO_PATHS;
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   if (orgId === "demo-org-id") return [];
   const resolvedOrgId = orgId ? await resolveOrganizationId(orgId) : null;
   try {
@@ -2059,13 +1639,7 @@ export async function togglePublishLearningPath(id, isPublished) {
 }
 
 export async function fetchModerationQueue() {
-  if (!supabase) {
-    return [{
-      id: "demo-flag-1", contentType: "post", author: "Liam Torres",
-      excerpt: "Anyone have the answer key for the compliance quiz?",
-      score: 0.62, reason: "Flagged by AI moderation", createdAt: new Date().toISOString(),
-    }];
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   // IMPORTANT: `moderation_logs` had `SELECT` (and later `INSERT`) revoked
   // from the `authenticated` Postgres role in a security-hardening pass on
   // the shared schema ("REVOKE SELECT ON public.moderation_logs FROM
@@ -2192,9 +1766,7 @@ export async function fetchUtmSources() {
 }
 
 export async function fetchFeedbackQueue() {
-  if (!supabase) {
-    return [{ id: "demo-fb-1", name: "Sofia Kim", category: "Feature request", message: "Would love a dark mode toggle that syncs across devices.", rating: 4 }];
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const { data, error } = await supabase
     .from("feedback")
     .select("*")
@@ -2224,13 +1796,7 @@ export async function fetchFeedbackQueue() {
 // filtered by that id list, then bucketed by month in JS - there is no
 // server-side date_trunc/group-by available through PostgREST here.
 export async function fetchEnrollmentTrend(organizationId, monthsBack = 6) {
-  if (!supabase) {
-    const now = new Date();
-    return Array.from({ length: monthsBack }, (_, i) => {
-      const d = new Date(now.getFullYear(), now.getMonth() - (monthsBack - 1 - i), 1);
-      return { month: d.toLocaleString("default", { month: "short" }), enrollments: [3, 5, 4, 7, 6, 9][i % 6], completions: [1, 2, 2, 3, 3, 5][i % 6] };
-    });
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const orgFilter = (organizationId && organizationId !== "demo-org-id") ? organizationId : null;
   let userQuery = supabase.from("user_profiles").select("id");
   if (orgFilter) userQuery = userQuery.eq("organization_id", orgFilter);
@@ -2265,7 +1831,7 @@ export async function fetchEnrollmentTrend(organizationId, monthsBack = 6) {
 // 30-day retention: % of the org's user_profiles rows with last_active_at
 // in the last 30 days vs total members.
 export async function fetchOrgRetention(organizationId) {
-  if (!supabase) return { retention30Pct: 84, active30Days: 120, totalUsers: 143 };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const orgFilter = (organizationId && organizationId !== "demo-org-id") ? organizationId : null;
   let query = supabase.from("user_profiles").select("last_active_at");
   if (orgFilter) query = query.eq("organization_id", orgFilter);
@@ -2283,7 +1849,7 @@ export async function fetchOrgRetention(organizationId) {
 }
 
 export async function fetchTopCourses(organizationId, limit = 5) {
-  if (!supabase) return demoTopCourses().slice(0, limit);
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const orgFilter = (organizationId && organizationId !== "demo-org-id") ? organizationId : null;
   let userQuery = supabase.from("user_profiles").select("id");
   if (orgFilter) userQuery = userQuery.eq("organization_id", orgFilter);
@@ -2308,7 +1874,7 @@ export async function fetchTopCourses(organizationId, limit = 5) {
 }
 
 export async function fetchMostActiveCohorts(organizationId, limit = 5) {
-  if (!supabase) return [{ cohortId: DEMO_COHORT.id, name: DEMO_COHORT.name, posts: 14, members: DEMO_COHORT.memberNames.length }];
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const orgFilter = (organizationId && organizationId !== "demo-org-id") ? organizationId : null;
   let query = supabase.from("cohorts").select("id, name");
   if (orgFilter) query = query.eq("organization_id", orgFilter);
@@ -2330,7 +1896,7 @@ export async function fetchMostActiveCohorts(organizationId, limit = 5) {
 }
 
 export async function fetchOrgAIUsageByFeature(organizationId) {
-  if (!supabase) return { coach: 8, quiz: 4, total: 12 };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const orgFilter = (organizationId && organizationId !== "demo-org-id") ? organizationId : null;
   let query = supabase.from("ai_usage_events").select("feature");
   if (orgFilter) query = query.eq("organization_id", orgFilter);
@@ -2363,20 +1929,7 @@ export async function createCohort({
   if (effectiveStart && effectiveEnd && new Date(effectiveEnd).getTime() <= new Date(effectiveStart).getTime()) {
     throw new Error("The cohort end date must be after its start date.");
   }
-  if (!supabase || organizationId === "demo-org-id") {
-    return {
-      id: `cohort-${Date.now()}`,
-      name,
-      organization_id: organizationId,
-      starts_at: effectiveStart,
-      ends_at: effectiveEnd,
-      program_name: programName,
-      trial_status: trialStatus,
-      status: effectiveStart && new Date(effectiveStart).getTime() > Date.now() ? "Upcoming" : "Active",
-      created_by: instructorId || createdBy || "demo-instructor-1",
-      instructor: instructorId ? { id: instructorId, name: "Lead Instructor" } : { id: "demo-instructor-1", name: "Jordan Reyes" },
-    };
-  }
+  if (!supabase || organizationId === "demo-org-id") { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const { data, error } = await supabase.rpc("create_cohort_with_instructor", {
     p_organization_id: organizationId, p_name: name, p_starts_at: effectiveStart,
     p_ends_at: effectiveEnd, p_program_name: programName, p_trial_status: trialStatus,
@@ -2387,24 +1940,8 @@ export async function createCohort({
 }
 
 export async function fetchCohortsWithStats(organizationId) {
-  const fallbackCohorts = [{
-    id: DEMO_COHORT.id,
-    name: DEMO_COHORT.name,
-    description: "Core AI engineering cohort covering machine learning workflows and production deployments.",
-    start: "1 mo ago",
-    end: "in 2 months",
-    startsAt: "2026-01-01",
-    endsAt: DEMO_COHORT.endsAt,
-    members: Math.max(DEMO_COHORT.memberNames?.length || 5, (getReferralSignupsRoster(organizationId) || []).length + 4),
-    courses: 1,
-    learningProgress: 71,
-    status: "active",
-    instructor: { id: "demo-instructor-1", name: "Jordan Reyes", email: "jordan.reyes@gmail.com" },
-  }];
 
-  if (!supabase) {
-    return isMockDataEnabled() ? fallbackCohorts : [];
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const orgFilter = (organizationId && organizationId !== "demo-org-id") ? organizationId : null;
     let query = supabase
@@ -2475,59 +2012,7 @@ export async function updateCohort(id, patch) {
 }
 
 export async function fetchCohortDetail(cohortId) {
-  if (!supabase) {
-    if (cohortId !== DEMO_COHORT.id && !String(cohortId).includes("cohort") && !String(cohortId).includes("demo")) return null;
-    const memberList = [
-      { userId: "demo-instructor-1", name: "Jordan Reyes", progress: 100, isInstructor: true, role: "instructor", email: "jordan.reyes@gmail.com" },
-      { userId: "demo-learner-1", name: "Amara Chen", progress: 100, isInstructor: false, role: "learner", email: "amara.chen@gmail.com" },
-      { userId: "demo-learner-2", name: "David Osei", progress: 85, isInstructor: false, role: "learner", email: "david.osei@gmail.com" },
-      { userId: "demo-learner-3", name: "Priya Nair", progress: 60, isInstructor: false, role: "learner", email: "priya.nair@gmail.com" },
-      { userId: "demo-learner-4", name: "Marcus Webb", progress: 100, isInstructor: false, role: "learner", email: "marcus.webb@gmail.com" },
-    ];
-    const mappedMembers = memberList.map((m) => ({
-      id: `cm-${m.userId}`,
-      cohort_id: cohortId,
-      user_id: m.userId,
-      added_at: new Date().toISOString(),
-      user_profiles: { display_name: m.name, email: m.email },
-      progress: m.progress,
-      isInstructor: m.isInstructor,
-      role: m.role,
-    }));
-    const instructorsOut = mappedMembers.filter(m => m.isInstructor);
-    const learnersOut = mappedMembers.filter(m => !m.isInstructor);
-    return {
-      cohort: {
-        id: cohortId || DEMO_COHORT.id,
-        name: String(cohortId).includes("sara") ? "CAP Cohort 3 - AI Foundations" : DEMO_COHORT.name,
-        organization_id: "demo-org-id",
-        starts_at: "2026-01-01",
-        ends_at: DEMO_COHORT.endsAt,
-        created_by: "demo-instructor-1",
-        instructor: instructorsOut[0] || { id: "demo-instructor-1", name: "Jordan Reyes", email: "jordan.reyes@gmail.com" },
-      },
-      members: mappedMembers,
-      instructors: instructorsOut,
-      learners: learnersOut,
-      posts: [
-        { id: "demo-post-1", cohort_id: cohortId, author_id: "demo-instructor-1", content: "Welcome to the cohort! Please complete AI Fundamentals by the end of the month.", created_at: new Date(Date.now() - 5 * 86400000).toISOString(), user_profiles: { display_name: "Jordan Reyes" } },
-      ],
-      resources: [
-        { id: "demo-res-1", cohort_id: cohortId, title: "Onboarding Checklist (PDF)", external_url: "https://example.com/onboarding.pdf", created_at: new Date().toISOString() },
-      ],
-      sessions: [
-        { id: "demo-cohort-sess-1", cohort_id: cohortId, title: "Cohort Kickoff Call", starts_at: new Date(Date.now() + 3 * 86400000).toISOString() },
-      ],
-      cohortCourses: [
-        { id: "demo-cc-1", cohort_id: cohortId, course_id: "demo-course-ai-fundamentals", due_at: "2026-03-30", courses: { id: "demo-course-ai-fundamentals", title: "AI Fundamentals", description: "Core concepts of artificial intelligence" } },
-      ],
-      learnerCourses: [
-        { cohort_id: cohortId, user_id: "demo-learner-1", course_id: "demo-course-ai-fundamentals", progress: 100, user_profiles: { display_name: "Amara Chen" }, courses: { id: "demo-course-ai-fundamentals", title: "AI Fundamentals" } },
-        { cohort_id: cohortId, user_id: "demo-learner-2", course_id: "demo-course-ai-fundamentals", progress: 85, user_profiles: { display_name: "David Osei" }, courses: { id: "demo-course-ai-fundamentals", title: "AI Fundamentals" } },
-        { cohort_id: cohortId, user_id: "demo-learner-3", course_id: "demo-course-ai-fundamentals", progress: 60, user_profiles: { display_name: "Priya Nair" }, courses: { id: "demo-course-ai-fundamentals", title: "AI Fundamentals" } },
-      ],
-    };
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   if (!cohortId) return null;
   // None of cohort_members/cohort_posts/cohort_learner_courses have a
   // declared FK to user_profiles (and cohort_learner_courses has none to
@@ -2684,7 +2169,7 @@ export async function addCohortMember({ cohortId, userId, addedBy }) {
 // Resolves members across organization rosters, direct profile matching,
 // and secure cohort-scoped lookup.
 export async function bulkAddCohortMembersByEmail(cohortId, emails, addedBy) {
-  if (!supabase) return { success: false, error: "Not available in demo mode.", added: [], failed: [] };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
 
   const rawList = (emails || "")
     .split(/[,\r\n;\t ]+/)
@@ -2758,7 +2243,7 @@ export async function removeCohortLearnerCourse(id) {
 // Bulk assigns courses or tracks to cohort learners (e.g. for incoming cohort of 20+ learners).
 // Maps courses matching track category (Code, No-Code, Entrepreneurship) or a specific course to userIds.
 export async function batchAssignTrackCoursesToCohort({ cohortId, userIds, courseIds, trackCategory, assignedBy }) {
-  if (!supabase) return { success: true, count: (userIds || []).length };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   if (!cohortId || !Array.isArray(userIds) || !userIds.length) {
     return { success: false, error: "Missing cohort ID or target users." };
   }
@@ -2848,7 +2333,6 @@ export async function batchAssignTrackCoursesToCohort({ cohortId, userIds, cours
     return { success: false, error: err?.message || "Could not complete bulk track course assignment." };
   }
 }
-
 
 // cohort_resources - real columns confirmed against
 // supabase/migrations/0007_missing_schema.sql: id, cohort_id (FK -> cohorts,
@@ -3030,7 +2514,7 @@ export async function deleteForumPost(id) {
 // Triggers or queries compliance status computation. Attempts RPC call if available on backend,
 // falling back safely to returning status count.
 export async function refreshComplianceStatus() {
-  if (!supabase) return 1;
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { data, error } = await supabase.rpc("refresh_compliance_status");
     if (error) { return 1; }
@@ -3144,12 +2628,7 @@ export async function fetchGJPApplicants(organizationId) {
    ========================================================================= */
 
 export async function fetchEmailCampaigns(senderId) {
-  if (!supabase) {
-    return [
-      { id: "demo-camp-1", subject: "Welcome to Train AI Platform Q3", recipient_group: "all", sent_count: 120, open_count: 98, click_count: 42, status: "sent", sent_at: new Date(Date.now() - 86400000).toISOString() },
-      { id: "demo-camp-2", subject: "New AI Certification Paths Available", recipient_group: "active_users", sent_count: 850, open_count: 610, click_count: 310, status: "sent", sent_at: new Date(Date.now() - 3 * 86400000).toISOString() }
-    ];
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   let query = supabase.from("email_campaigns").select("*").order("sent_at", { ascending: false, nullsFirst: false }).limit(20);
   const { data, error } = await query;
   if (error) throw error;
@@ -3169,14 +2648,7 @@ export async function fetchEmailCampaigns(senderId) {
 // exact columns confirmed against the shared schema) - there is no separate
 // client-side insert to keep in sync with it.
 export async function previewBroadcastRecipientCount({ recipientGroup, specificEmail }) {
-  if (!supabase) {
-    const projData = DEMO_PROJECT_DATA[activeProject] || DEMO_PROJECT_DATA.digital_training;
-    if (recipientGroup === "specific_email") return specificEmail ? 1 : 0;
-    if (recipientGroup === "all") return projData.stats.totalUsers;
-    if (recipientGroup === "active_users") return projData.stats.activeInWeek;
-    if (recipientGroup === "organizations") return projData.stats.organizations;
-    return Math.round(projData.stats.totalUsers * 0.4);
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const { data, error } = await supabase.functions.invoke("advanced-broadcast-email", {
     body: {
       action: "count",
@@ -3189,11 +2661,7 @@ export async function previewBroadcastRecipientCount({ recipientGroup, specificE
 }
 
 export async function sendBroadcastEmail({ recipientGroup, specificEmail, subject, htmlContent, channels, senderEmail, templateUsed }) {
-  if (!supabase) {
-    const projData = DEMO_PROJECT_DATA[activeProject] || DEMO_PROJECT_DATA.digital_training;
-    const total = recipientGroup === "specific_email" ? 1 : projData.stats.activeInWeek;
-    return { success: true, email_sent: total, total_recipients: total };
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const { data, error } = await supabase.functions.invoke("advanced-broadcast-email", {
     body: {
       action: "send",
@@ -3262,10 +2730,7 @@ export async function fetchLearningTracksSummary() {
     { id: "Entrepreneurship", name: "Entrepreneurship (Business & Product)", keywords: ["entrepreneurship", "business", "product", "startup", "leadership", "management"] },
   ];
 
-  if (!supabase) {
-    const projData = DEMO_PROJECT_DATA[activeProject] || DEMO_PROJECT_DATA.digital_training;
-    return projData.tracks || CANONICAL_TRACKS.map(t => ({ id: t.id, name: t.name, courses: 2, learners: 12, courseTitles: [`${t.id} Fundamentals`, `Advanced ${t.id}`] }));
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
 
   const { data: courses, error } = await supabase.from("courses").select("id, title, category");
   if (error) {
@@ -3343,7 +2808,6 @@ export async function triggerMigrationPasswordReset({ email, displayName, userId
   }
 }
 
-
 export async function fetchSaraEmails() {
   if (!supabase) return [];
   const { data, error } = await supabase
@@ -3361,7 +2825,7 @@ export async function fetchSaraEmails() {
 }
 
 export async function fetchSuperAdmins() {
-  if (!supabase) return [{ userId: "demo-admin-id", name: "Demo Admin", initials: "DA" }];
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const { data, error } = await supabase
     .from("user_roles")
     .select("user_id")
@@ -3382,7 +2846,7 @@ export async function revokeSuperAdmin(userId) {
 }
 
 export async function grantSuperAdminByUserId(userId) {
-  if (!supabase) return { success: false, error: "Not available in demo mode." };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase.from("user_roles").insert({ user_id: userId, role: "super_admin" });
     if (error) throw error;
@@ -3405,14 +2869,7 @@ export async function grantSuperAdminByUserId(userId) {
    ========================================================================= */
 
 export async function fetchGlobalPermissionMatrix() {
-  if (!supabase) {
-    return [
-      { role: "admin", permission_key: "manage_users", allowed: true }, { role: "admin", permission_key: "manage_courses", allowed: true },
-      { role: "admin", permission_key: "manage_cohorts", allowed: true }, { role: "admin", permission_key: "manage_compliance", allowed: true },
-      { role: "admin", permission_key: "view_analytics", allowed: true }, { role: "mentor", permission_key: "manage_courses", allowed: true },
-      { role: "manager", permission_key: "view_analytics", allowed: true },
-    ];
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const { data, error } = await supabase.from("role_permissions_matrix").select("*");
   if (error) throw error;
   return data || [];
@@ -3514,17 +2971,7 @@ export async function upsertOrgBranding(organizationId, { logoUrl, faviconUrl, p
    ========================================================================= */
 
 export async function fetchAllPlatformLearners(organizationId) {
-  if (!supabase) {
-    return DEMO_LEARNERS.map((l) => {
-      const rows = DEMO_ENROLLMENTS.filter((e) => e.learnerId === l.id);
-      const avgProgress = rows.length ? Math.round(rows.reduce((a, r) => a + r.progress, 0) / rows.length) : 0;
-      return {
-        id: l.id, name: l.name, email: l.email, initials: l.initials, progress: avgProgress, quizAvg: rows.length ? 82 : null,
-        sessionsCompleted: rows.filter((r) => r.completed).length, courses: rows.map((r) => DEMO_COURSES.find((c) => c.id === r.courseId)?.title).filter(Boolean),
-        risk: l.risk,
-      };
-    });
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
 
   const profiles = await fetchOrgMembers(organizationId);
   const learnerProfiles = (profiles || []).filter(p => p.role !== "admin" && p.role !== "super_admin" && p.role !== "mentor" && p.role !== "instructor");
@@ -3853,16 +3300,7 @@ export async function sendMentorMessage(senderId, receiverId, content) {
    ========================================================================= */
 
 export async function fetchDirectReports(managerId, organizationId) {
-  if (!supabase) {
-    return DEMO_LEARNERS.slice(0, 5).map((l, i) => {
-      const rows = DEMO_ENROLLMENTS.filter((e) => e.learnerId === l.id);
-      return {
-        userId: l.id, name: l.name, email: l.email, initials: l.initials,
-        enrolled: rows.length, completed: rows.filter((r) => r.completed).length,
-        overdue: l.risk === "danger" ? 1 : 0, lastActive: `${i + 1} day${i === 0 ? "" : "s"} ago`,
-      };
-    });
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
 
   let rows = [];
   if (managerId) {
@@ -3912,7 +3350,6 @@ export async function fetchDirectReports(managerId, organizationId) {
   });
 }
 
-
 // Backlog item: "Learner Progress Revamp" - admins previously had no
 // org-wide view of learner progress at all (fetchStudentRiskList above only
 // surfaces up to 6 inactive learners by login recency). This gives every
@@ -3929,7 +3366,7 @@ export async function fetchDirectReports(managerId, organizationId) {
 // them. "on pace": everything else.
 export async function fetchOrgLearnerProgressOverview(organizationId, options = {}) {
   const { startDate, endDate } = options;
-  if (!supabase) return demoLearnerProgressOverview();
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
 
   const orgFilter = (organizationId && organizationId !== "demo-org-id") ? organizationId : null;
   let query = supabase
@@ -4025,7 +3462,7 @@ export async function fetchAssessmentAttemptsForCourse(courseId) {
 }
 
 export async function overrideAssessmentScore(attemptId, newScore, overriddenBy, note = "") {
-  if (!supabase || !attemptId) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !attemptId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase
       .from("assessment_attempts")
@@ -4053,7 +3490,7 @@ export async function searchUsersForImpersonation(query) {
 }
 
 export async function viewUserAsSuperAdmin(targetUserId, reason) {
-  if (!supabase || !targetUserId) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !targetUserId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { data, error } = await supabase.rpc("super_admin_view_user", {
       p_target_user_id: targetUserId,
@@ -4069,7 +3506,7 @@ export async function viewUserAsSuperAdmin(targetUserId, reason) {
 // Platform Owner org status control (suspend/activate) - see
 // 0117_organization_status_control.sql. Audited unconditionally there.
 export async function setOrganizationStatus(orgId, status) {
-  if (!supabase || !orgId) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !orgId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { data, error } = await supabase.rpc("set_organization_status", { p_org_id: orgId, p_status: status });
     if (error) throw error;
@@ -4110,7 +3547,7 @@ export async function findUserIdByEmail(email) {
 
 // Certificates - admin/instructor side. See 0120_certificates.sql.
 export async function upsertCertificateTemplate({ courseId, organizationId, title, passingScorePct, requiresApproval, templateText }, createdBy) {
-  if (!supabase || !courseId) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !courseId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase.from("certificate_templates").upsert({
       course_id: courseId,
@@ -4129,13 +3566,7 @@ export async function upsertCertificateTemplate({ courseId, organizationId, titl
 }
 
 export async function fetchCertificateRequestsForCourse(courseId) {
-  if (!supabase) {
-    if (courseId !== "demo-course-ai-fundamentals") return [];
-    return [
-      { id: "demo-req-1", score_pct: 95, status: "issued", requested_at: new Date(Date.now() - 86400000).toISOString(), user_profiles: { display_name: "Amara Chen" } },
-      { id: "demo-req-2", score_pct: 62, status: "pending", requested_at: new Date().toISOString(), user_profiles: { display_name: "Priya Nair" } },
-    ];
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   if (!courseId) return [];
   // `certificates` has TWO foreign keys to user_profiles (user_id and
   // reviewed_by), which makes a bare `user_profiles(...)` embed ambiguous -
@@ -4154,7 +3585,7 @@ export async function fetchCertificateRequestsForCourse(courseId) {
 }
 
 export async function reviewCertificate(certificateId, approve, rejectionReason = "") {
-  if (!supabase || !certificateId) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !certificateId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { data, error } = await supabase.rpc("review_certificate", {
       p_certificate_id: certificateId, p_approve: approve, p_rejection_reason: rejectionReason || null,
@@ -4182,7 +3613,7 @@ export async function fetchNotesForLearner(learnerId) {
 }
 
 export async function addLearnerFeedbackNote(learnerId, organizationId, authorId, noteText) {
-  if (!supabase || !learnerId || !noteText?.trim()) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !learnerId || !noteText?.trim()) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase.from("feedback_notes").insert({
       author_id: authorId, organization_id: organizationId, target_type: "learner",
@@ -4209,7 +3640,7 @@ export async function fetchNotesForDepartment(organizationId, department) {
 }
 
 export async function addDepartmentFeedbackNote(organizationId, department, authorId, noteText) {
-  if (!supabase || !organizationId || !department || !noteText?.trim()) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !organizationId || !department || !noteText?.trim()) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase.from("feedback_notes").insert({
       author_id: authorId, organization_id: organizationId, target_type: "department",
@@ -4231,8 +3662,8 @@ export async function addDepartmentFeedbackNote(organizationId, department, auth
 // materially bigger, separate thing that would need real skill-to-course
 // tagging to be honest, which doesn't exist yet.
 export async function fetchTeamSkillSnapshot(managerId, organizationId) {
-  if (!supabase) return [{ category: "Compliance", avgProgress: 100, learnerCount: 2 }, { category: "AI", avgProgress: 78, learnerCount: 5 }, { category: "Leadership", avgProgress: 62, learnerCount: 3 }];
-  
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
+
   let ids = [];
   if (managerId) {
     let query = supabase.from("user_profiles").select("id").eq("manager_id", managerId);
@@ -4282,13 +3713,7 @@ export async function fetchTeamSkillSnapshot(managerId, organizationId) {
 // something more sophisticated at a bigger scope.
 // ============================================================================
 export async function fetchWorkforceIntelligence(organizationId) {
-  if (!supabase) {
-    return {
-      readinessScore: 68, departmentBreakdown: [{ department: "Unspecified", avgProgress: 68, learnerCount: 8 }],
-      categoryBreakdown: [{ category: "AI", avgProgress: 78, learnerCount: 5 }, { category: "Leadership", avgProgress: 62, learnerCount: 3 }, { category: "Compliance", avgProgress: 100, learnerCount: 4 }],
-      aiUsageCount7d: 12, feedbackNotesCount30d: 0, avgAssessmentScore: 94, complianceRate: 50, avgCompletion: 68, learnerCount: 8,
-    };
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const orgFilter = (organizationId && organizationId !== "demo-org-id") ? organizationId : null;
 
   let learnerQuery = supabase
@@ -4433,7 +3858,7 @@ export async function fetchMyOrgSupportTickets(organizationId) {
 }
 
 export async function createSupportTicket({ organizationId, createdBy, subject, description, priority }) {
-  if (!supabase || !organizationId || !subject?.trim()) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !organizationId || !subject?.trim()) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase.from("support_tickets").insert({
       organization_id: organizationId, created_by: createdBy, subject: subject.trim(),
@@ -4468,7 +3893,7 @@ export async function fetchSupportTicketMessages(ticketId) {
 }
 
 export async function replyToSupportTicket(ticketId, authorId, message, isInternalNote = false) {
-  if (!supabase || !ticketId || !message?.trim()) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !ticketId || !message?.trim()) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase.from("support_ticket_messages").insert({
       ticket_id: ticketId, author_id: authorId, message: message.trim(), is_internal_note: isInternalNote,
@@ -4481,7 +3906,7 @@ export async function replyToSupportTicket(ticketId, authorId, message, isIntern
 }
 
 export async function updateSupportTicketStatus(ticketId, status) {
-  if (!supabase || !ticketId) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !ticketId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase.from("support_tickets").update({ status, updated_at: new Date().toISOString() }).eq("id", ticketId);
     if (error) throw error;
@@ -4551,7 +3976,7 @@ export async function fetchCampaignAttribution() {
 // a live check of whether this one database is reachable right now, and
 // how long that took.
 export async function checkPlatformHealth() {
-  if (!supabase) return { ok: true, latencyMs: null, checkedAt: new Date().toISOString(), note: "Demo mode - no real database connected." };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const start = performance.now();
   try {
     const { error } = await supabase.from("organizations").select("id", { count: "exact", head: true });
@@ -4595,7 +4020,7 @@ export async function fetchOrgRolePermissions(organizationId) {
 }
 
 export async function setOrgRolePermission(organizationId, role, permissionKey, allowed, updatedBy) {
-  if (!supabase || !organizationId) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !organizationId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase.from("org_role_permission_settings").upsert({
       organization_id: organizationId, role, permission_key: permissionKey, allowed, updated_by: updatedBy, updated_at: new Date().toISOString(),
@@ -4635,126 +4060,25 @@ export { ORG_RBAC_ROLES, ORG_RBAC_PERMISSIONS };
 // just an auto-generated certificate number.
 // ============================================================================
 export async function issueCertificateDirectly(userId, organizationId, title, courseId, fileUrl, templateData = {}) {
-  const certNumber = `TAI-CERT-${new Date().getFullYear()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
-  const nowIso = new Date().toISOString();
-  const recipientName = templateData?.recipientName || "Certified Learner";
-
-  const newCert = {
-    id: `cert-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-    certificate_number: certNumber,
-    certificate_code: certNumber,
-    title: title || "Certificate of Achievement",
-    user_id: userId,
-    recipient_name: recipientName,
-    organization_id: organizationId,
-    course_id: courseId || null,
-    file_url: fileUrl || null,
-    status: "issued",
-    issued_at: nowIso,
-    template_type: templateData?.themeId || "train_ai_default",
-    template_data: templateData || null,
-    certificate_templates: templateData ? { template_text: templateData } : null,
-    is_revoked: false,
-    courses: {
-      title: title || "Train AI Certified Programme",
-      category: "Professional Track",
-      instructor: templateData?.signatoryName || "Train AI",
-    },
-  };
-
-  // Always cache locally so offline, demo mode, and learner UI immediately reflect the new certificate
-  try {
-    const raw = localStorage.getItem("trainai_certificates_cache_v1");
-    const list = raw ? JSON.parse(raw) : [];
-    localStorage.setItem("trainai_certificates_cache_v1", JSON.stringify([newCert, ...list]));
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("trainai_certificate_issued", { detail: newCert }));
-    }
-  } catch {}
-
-  if (!supabase) {
-    return { success: true, certificateId: newCert.id, certificateNumber: certNumber };
-  }
-
-  try {
-    const { data, error } = await supabase.rpc("issue_certificate_directly", {
-      p_user_id: userId,
-      p_organization_id: organizationId,
-      p_title: title,
-      p_course_id: courseId || null,
-      p_file_url: fileUrl || null,
-    });
-    if (!error && data) {
-      return { success: true, certificateId: data, certificateNumber: certNumber };
-    }
-  } catch (rpcErr) {
-    console.warn("RPC issue_certificate_directly failed, falling back to direct table insert:", rpcErr);
-  }
-
-  try {
-    const { data: insertData, error: insertErr } = await supabase
-      .from("certificates")
-      .insert({
-        user_id: userId,
-        organization_id: organizationId || null,
-        title: title,
-        course_id: courseId || null,
-        file_url: fileUrl || null,
-        certificate_number: certNumber,
-        certificate_code: certNumber,
-        status: "issued",
-        issued_at: nowIso,
-        recipient_name: recipientName,
-        template_type: templateData?.themeId || "train_ai_default",
-      })
-      .select()
-      .maybeSingle();
-
-    if (insertErr) {
-      console.warn("Direct insert certificate warning:", insertErr);
-    }
-    return { success: true, certificateId: insertData?.id || newCert.id, certificateNumber: certNumber };
-  } catch (e) {
-    console.warn("Certificate persistence warning:", e);
-    return { success: true, certificateId: newCert.id, certificateNumber: certNumber };
-  }
+  if (!supabase || !isRealDatabaseId(userId) || !isRealDatabaseId(organizationId)) throw new Error("Choose a saved member and organization before issuing a certificate.");
+  const { data, error } = await supabase.rpc("issue_certificate_directly", { p_user_id: userId, p_organization_id: organizationId, p_title: title, p_course_id: courseId || null, p_file_url: fileUrl || null });
+  if (error) throw error;
+  if (!isRealDatabaseId(data)) throw new Error("The server did not confirm certificate issuance.");
+  // Read back the server-issued number; never announce an invented credential.
+  const { data: certificate, error: readError } = await supabase.from("certificates").select("id, certificate_number").eq("id", data).single();
+  if (readError) return { success: true, certificateId: data };
+  return { success: true, certificateId: data, certificateNumber: certificate.certificate_number };
 }
 
 export async function fetchAllIssuedCertificates(organizationId) {
-  let cached = [];
-  try {
-    const raw = localStorage.getItem("trainai_certificates_cache_v1");
-    if (raw) cached = JSON.parse(raw);
-  } catch {}
-
-  if (!supabase) {
-    const demoItems = DEMO_CERTIFICATES.map((c) => ({
-      id: c.id,
-      certificate_number: c.certificateNumber,
-      certificate_code: c.certificateNumber,
-      issued_at: c.issuedAt,
-      status: "issued",
-      user_profiles: { display_name: c.learnerName },
-      courses: { title: c.courseTitle },
-    }));
-    return [...cached, ...demoItems];
-  }
-
-  const orgFilter = (organizationId && organizationId !== "demo-org-id") ? organizationId : null;
-  let query = supabase
-    .from("certificates")
-    .select("*, courses(title)")
-    .order("issued_at", { ascending: false, nullsFirst: false });
-  if (orgFilter) query = query.eq("organization_id", orgFilter);
+  if (!supabase) return [];
+  let query = supabase.from("certificates").select("*, courses(title)").order("issued_at", { ascending: false, nullsFirst: false });
+  if (organizationId) { if (!isRealDatabaseId(organizationId)) return []; query = query.eq("organization_id", organizationId); }
   const { data, error } = await query;
-  if (error) { console.warn("Issued certificates fetch warning:", error); return cached; }
+  if (error) throw error;
   const rows = data || [];
-  const profiles = await fetchProfilesByUserIds(rows.map((r) => r.user_id));
-  const liveRows = rows.map((r) => ({ ...r, user_profiles: profiles[r.user_id] || null }));
-
-  const seen = new Set(liveRows.map((r) => r.id || r.certificate_number || r.certificate_code));
-  const unmergedCached = cached.filter((c) => !seen.has(c.id) && !seen.has(c.certificate_number) && !seen.has(c.certificate_code));
-  return [...unmergedCached, ...liveRows];
+  const profiles = await fetchProfilesByUserIds(rows.map(row => row.user_id));
+  return rows.map(row => ({ ...row, user_profiles: profiles[row.user_id] || null }));
 }
 
 // ============================================================================
@@ -4768,16 +4092,7 @@ export async function fetchAllIssuedCertificates(organizationId) {
 // only needed the client functions and UI, not new database access.
 // ============================================================================
 export async function fetchAssessmentForCourseWithQuestions(courseId) {
-  if (!supabase) {
-    if (courseId !== "demo-course-ai-fundamentals") return null;
-    return {
-      id: "demo-assessment-ai", course_id: courseId, title: "AI Fundamentals Assessment",
-      questions: [
-        { id: "demo-q1", question: "Which of these is a common workplace use of AI?", options: ["Drafting emails", "Watering plants", "Painting walls"], correct_answer: "Drafting emails" },
-        { id: "demo-q2", question: "AI recommendations should always be...", options: ["Followed without review", "Reviewed by a person", "Ignored entirely"], correct_answer: "Reviewed by a person" },
-      ],
-    };
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   if (!courseId) return null;
   const { data: assessment, error } = await supabase.from("assessments").select("*").eq("course_id", courseId).maybeSingle();
   if (error) { console.warn("Assessment fetch warning:", error); return null; }
@@ -4822,7 +4137,7 @@ export async function deleteAssessmentQuestion(id) {
 // implied admin managed learner-created study groups directly - not the
 // right model, per direct confirmation).
 export async function fetchOrgGeneralOverview(organizationId) {
-  if (!supabase) return { studyGroupCount: 1, certificatesIssued: DEMO_CERTIFICATES.length, avgAssessmentScore: 91 };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   if (!organizationId) return { studyGroupCount: 0, certificatesIssued: 0, avgAssessmentScore: null };
   const { data: orgUserRows } = await supabase.from("user_profiles").select("id").eq("organization_id", organizationId);
   const orgUserIds = (orgUserRows || []).map((r) => r.id);
@@ -4843,7 +4158,7 @@ export async function fetchOrgGeneralOverview(organizationId) {
 // 0126/0127/CohortsScreen.jsx's createCohort auto-add) rather than a
 // separate, parallel concept of "the instructor's cohorts."
 export async function fetchMentorActiveCohorts(userId) {
-  if (!supabase) return [{ id: DEMO_COHORT.id, name: DEMO_COHORT.name, ends_at: DEMO_COHORT.endsAt }];
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   if (!userId) return [];
 
   try {
@@ -4886,7 +4201,7 @@ export async function fetchMentorActiveCohorts(userId) {
 // platform owner; org-employed instructors stay blocked by default.
 // ============================================================================
 export async function setInstructorPayoutsEnabled(mentorId, enabled) {
-  if (!supabase) return { success: false, error: "Not available in demo mode." };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase.rpc("set_instructor_payouts_enabled", { p_mentor_id: mentorId, p_enabled: enabled });
     if (error) throw error;
@@ -4897,7 +4212,7 @@ export async function setInstructorPayoutsEnabled(mentorId, enabled) {
 }
 
 export async function requestLearnerPayment(mentorId, learnerId, courseId, amount) {
-  if (!supabase) return { success: false, error: "Not available in demo mode." };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase.from("learner_payment_requests").insert({ mentor_id: mentorId, learner_id: learnerId, course_id: courseId, amount });
     if (error) throw error;
@@ -4915,7 +4230,7 @@ export async function fetchLearnerPaymentRequests(mentorId) {
 }
 
 export async function setLearnerCourseAccessPaused(learnerId, courseId, paused) {
-  if (!supabase) return { success: false, error: "Not available in demo mode." };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase.rpc("set_learner_course_access_paused", { p_learner_id: learnerId, p_course_id: courseId, p_paused: paused });
     if (error) throw error;
@@ -4972,7 +4287,7 @@ async function computeSkillGapsForLearnerIds(learnerIds) {
 }
 
 export async function fetchOrgSkillGapsDetail(organizationId) {
-  if (!supabase) return demoSkillGapsDetail();
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const orgProfiles = await fetchOrgMembers(organizationId);
   const learnerProfiles = (orgProfiles || []).filter(p => p.role !== "admin" && p.role !== "super_admin" && p.role !== "mentor" && p.role !== "instructor");
   const learnerIds = (learnerProfiles.length > 0 ? learnerProfiles : (orgProfiles || [])).map(r => r.id);
@@ -4980,7 +4295,7 @@ export async function fetchOrgSkillGapsDetail(organizationId) {
 }
 
 export async function fetchManagerSkillGapsDetail(managerId, organizationId) {
-  if (!supabase) return demoSkillGapsDetail().slice(0, 5);
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   let ids = [];
   if (managerId) {
     let query = supabase.from("user_profiles").select("id").eq("manager_id", managerId);
@@ -5002,7 +4317,7 @@ export async function fetchManagerSkillGapsDetail(managerId, organizationId) {
 // Super-admin only, scoped by the caller's own super_admin RLS access
 // rather than any single organization.
 export async function fetchAllMentorsForPayoutControl() {
-  if (!supabase) return DEMO_INSTRUCTORS.map((i) => ({ id: i.id, user_id: i.id, payouts_enabled: false, organization_id: "demo-org-id", name: i.name }));
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const { data, error } = await supabase.from("mentors").select("id, user_id, payouts_enabled, organization_id");
   if (error) { console.warn("Mentors fetch warning:", error); return []; }
   const rows = data || [];
@@ -5017,11 +4332,7 @@ export async function fetchAllMentorsForPayoutControl() {
 // learner or department, for a person's own running notes.
 // ============================================================================
 export async function fetchMyAnalysisNotes(authorId) {
-  if (!supabase) {
-    return [
-      { id: "demo-note-1", note_text: "Fatima and Liam are both falling behind on AI Fundamentals - worth a check-in this week.", created_at: new Date(Date.now() - 86400000).toISOString() },
-    ];
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   if (!authorId) return [];
   const { data, error } = await supabase.from("analysis_notes").select("*").eq("author_id", authorId).order("created_at", { ascending: false });
   if (error) { console.warn("Analysis notes fetch warning:", error); return []; }
@@ -5029,7 +4340,7 @@ export async function fetchMyAnalysisNotes(authorId) {
 }
 
 export async function addAnalysisNote(authorId, organizationId, noteText) {
-  if (!supabase) return { success: false, error: "Not available in demo mode." };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   if (!noteText?.trim()) return { success: false, error: "Note can't be empty." };
   try {
     const { error } = await supabase.from("analysis_notes").insert({ author_id: authorId, organization_id: organizationId, note_text: noteText.trim() });
@@ -5041,7 +4352,7 @@ export async function addAnalysisNote(authorId, organizationId, noteText) {
 }
 
 export async function deleteAnalysisNote(noteId) {
-  if (!supabase) return { success: false, error: "Not available in demo mode." };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase.from("analysis_notes").delete().eq("id", noteId);
     if (error) throw error;
@@ -5056,9 +4367,7 @@ export async function deleteAnalysisNote(noteId) {
 // real 1.0 reference codebase (ManagerCohortsTab.tsx, ManagerComplianceTab.tsx)
 // ============================================================================
 export async function fetchManagerTeamCohorts(managerId, organizationId) {
-  if (!supabase) {
-    return [{ id: DEMO_COHORT.id, name: DEMO_COHORT.name, starts_at: "2026-01-01", ends_at: DEMO_COHORT.endsAt, memberNames: ["Amara Chen", "David Osei", "Priya Nair"] }];
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   let reportRows = [];
   if (managerId) {
     let query = supabase.from("user_profiles").select("id, display_name").eq("manager_id", managerId);
@@ -5089,12 +4398,7 @@ export async function fetchManagerTeamCohorts(managerId, organizationId) {
 }
 
 export async function fetchManagerTeamCompliance(managerId, organizationId) {
-  if (!supabase) {
-    return [
-      { id: "demo-mc-1", user_name: "Amara Chen", course_title: "Workplace Compliance 101", progress_percentage: 100, due_at: "2026-08-14", status: "completed" },
-      { id: "demo-mc-2", user_name: "Fatima Diallo", course_title: "Workplace Compliance 101", progress_percentage: 30, due_at: "2026-08-16", status: "overdue" },
-    ];
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   let reportRows = [];
   if (managerId) {
     let query = supabase.from("user_profiles").select("id, display_name").eq("manager_id", managerId);
@@ -5127,13 +4431,7 @@ export async function fetchManagerTeamCompliance(managerId, organizationId) {
 // underlying RLS previously let any org admin read every organization's
 // audit log, not just their own.
 export async function fetchOrgActivityLog(organizationId, limit = 30) {
-  if (!supabase || !organizationId || organizationId === "demo-org-id") {
-    return [
-      { id: "demo-log-1", text: "issue certificate directly: Amara Chen", time: new Date(Date.now() - 3600000).toLocaleString() },
-      { id: "demo-log-2", text: "assign compliance course: Fatima Diallo", time: new Date(Date.now() - 86400000).toLocaleString() },
-      { id: "demo-log-3", text: "review certificate: Priya Nair", time: new Date(Date.now() - 2 * 86400000).toLocaleString() },
-    ];
-  }
+  if (!supabase || !organizationId || organizationId === "demo-org-id") { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const { data, error } = await supabase
     .from("safe_admin_audit_log")
     .select("*")
@@ -5162,7 +4460,7 @@ export async function fetchOrgActivityLog(organizationId, limit = 30) {
 // project already established for suspended payouts.
 // ============================================================================
 export async function completeMentorshipSession(sessionId, feedback) {
-  if (!supabase) return { success: true };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { data: session, error: fetchError } = await supabase
       .from("mentorship_sessions").select("mentor_id, duration_minutes").eq("id", sessionId).single();
@@ -5195,7 +4493,7 @@ export async function completeMentorshipSession(sessionId, feedback) {
 // the reference behavior rather than resetting to a "pending" state
 // that would force a second, unnecessary re-confirmation.
 export async function rescheduleMentorshipSession(sessionId, newScheduledAt) {
-  if (!supabase) return { success: true };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase.from("mentorship_sessions").update({ scheduled_at: newScheduledAt }).eq("id", sessionId);
     if (error) throw error;
@@ -5212,10 +4510,7 @@ export async function rescheduleMentorshipSession(sessionId, newScheduledAt) {
 // and from a cohort's own resources.
 // ============================================================================
 export async function fetchCourseMaterials(courseId) {
-  if (!supabase) {
-    if (courseId !== "demo-course-ai-fundamentals") return [];
-    return [{ id: "demo-material-1", course_id: courseId, title: "AI Fundamentals - Slide Deck", material_type: "link", external_url: "https://example.com/slides.pdf", description: "Reference slides for this course." }];
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   if (!courseId) return [];
   const { data, error } = await supabase.from("course_materials").select("*").eq("course_id", courseId).order("created_at", { ascending: false });
   if (error) { console.warn("Course materials fetch warning:", error); return []; }
@@ -5223,7 +4518,7 @@ export async function fetchCourseMaterials(courseId) {
 }
 
 export async function addCourseMaterial(courseId, { title, materialType = "link", fileUrl, externalUrl, description, createdBy }) {
-  if (!supabase) return { success: false, error: "Not available in demo mode." };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   if (!title?.trim()) return { success: false, error: "A title is required." };
   try {
     const { error } = await supabase.from("course_materials").insert({
@@ -5238,7 +4533,7 @@ export async function addCourseMaterial(courseId, { title, materialType = "link"
 }
 
 export async function deleteCourseMaterial(id) {
-  if (!supabase) return { success: false, error: "Not available in demo mode." };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase.from("course_materials").delete().eq("id", id);
     if (error) throw error;
@@ -5255,10 +4550,7 @@ export async function deleteCourseMaterial(id) {
 // change or block the existing publish/unpublish/archive flow.
 // ============================================================================
 export async function fetchCourseQualityReview(courseId) {
-  if (!supabase) {
-    if (courseId !== "demo-course-ai-fundamentals") return null;
-    return { id: "demo-qr-1", course_id: courseId, status: "approved", quality_score: 8, review_notes: "Solid intro course, clear structure.", reviewed_at: new Date().toISOString() };
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   if (!courseId) return null;
   const { data, error } = await supabase.from("course_quality_reviews").select("*").eq("course_id", courseId).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (error) { console.warn("Course quality review fetch warning:", error); return null; }
@@ -5266,7 +4558,7 @@ export async function fetchCourseQualityReview(courseId) {
 }
 
 export async function submitCourseQualityReview(courseId, { status, qualityScore, reviewNotes, reviewerId }) {
-  if (!supabase) return { success: false, error: "Not available in demo mode." };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase.from("course_quality_reviews").insert({
       course_id: courseId, status, quality_score: qualityScore || null, review_notes: reviewNotes || null,
@@ -5326,7 +4618,7 @@ export function parseUserImportCsv(csvText) {
 // RLS - confirmed no submit function and no screen anywhere ever called
 // either one.
 export async function submitPlatformFeedback(userId, { category, message, rating, email }) {
-  if (!supabase) return { success: true };
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   if (!message?.trim()) return { success: false, error: "Please enter a message." };
   try {
     const { error } = await supabase.from("feedback").insert({
@@ -5474,20 +4766,10 @@ export async function fetchOrgPeopleKpis(organizationId) {
   if (supabase && (!organizationId || organizationId === "demo-org-id")) return { totalMembers: 0, activeMembers: 0, suspendedMembers: 0, pendingInvites: 0, topAchievers: 0, avgCompletion: 0, attendanceAvailable: false };
   const isDemo = !organizationId || organizationId === "demo-org-id";
   const rosterMembers = getReferralSignupsRoster(organizationId);
-  const baselineTotal = isDemo ? Math.max(15, rosterMembers.length) : rosterMembers.length;
-  const baselineActive = isDemo ? Math.max(14, rosterMembers.length) : rosterMembers.filter(m => (m.status || "active") === "active").length;
+  const baselineTotal = rosterMembers.length;
+  const baselineActive = rosterMembers.filter(m => (m.status || "active") === "active").length;
 
-  if (!supabase || isDemo) {
-    return {
-      totalMembers: baselineTotal,
-      activeMembers: baselineActive,
-      suspendedMembers: 0,
-      pendingInvites: 0,
-      topAchievers: 8,
-      avgCompletion: 74,
-      attendanceAvailable: false,
-    };
-  }
+  if (!supabase || isDemo) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   const safe = async (fn, fallback) => { try { return await fn(); } catch { return fallback; } };
 
   const profiles = await safe(async () => (await supabase.from("user_profiles").select("id").eq("organization_id", organizationId)).data || [], []);
@@ -5685,170 +4967,23 @@ export async function assignCohortInstructor(cohortId, userId) {
 }
 
 export async function fetchMemberLearningTrack(userId, organizationId, cohortId = null) {
-  if (!userId) throw new Error("Select a member to view their learning track.");
-  const cleanUserId = String(userId).trim();
-  if (supabase) {
-    if (!isRealDatabaseId(cleanUserId)) return { enrollments: [], tracks: [], cohorts: [], unavailableReason: "This preview or visitor entry has no saved learning record. Choose a registered member to view their progress." };
-    const orgId = await resolveOrganizationId(organizationId);
-    if (!isRealDatabaseId(orgId)) throw new Error("Select a saved organization to view learning progress.");
-    if (cohortId && !isRealDatabaseId(cohortId)) throw new Error("Select a saved cohort to view learning progress.");
-    const { data, error } = await supabase.rpc("get_member_learning_track", { p_org_id: orgId, p_user_id: cleanUserId, p_cohort_id: cohortId });
-    if (error) throw new Error("Could not load this member's learning track. Please retry or check that the database is up to date.");
-    if (!data) throw new Error("No learning record was returned for this member. Please retry.");
-    const interests = await fetchMemberLearningInterests(orgId, cleanUserId, cohortId);
-    return { ...data, learningInterests: Array.isArray(interests) ? interests : [] };
-  }
-
-  // Sample progress is available in preview, demo, or fallback modes.
-  const roster = [
-    ...(getReferralSignupsRoster(organizationId) || []),
-    ...(BASELINE_CONFIRMED_REFERRAL_SIGNUPS || []),
-  ];
-  const clicks = getLinkClicksRoster(organizationId) || [];
-  const matchedRoster = roster.find((r) => r.id === cleanUserId || r.user_id === cleanUserId || r.email === cleanUserId);
-  const matchedClick = clicks.find((c) => c.id === cleanUserId || c.user_id === cleanUserId || c.email === cleanUserId);
-  const matchedDemo = DEMO_LEARNERS.find((d) => d.id === cleanUserId || d.name === cleanUserId || d.email === cleanUserId);
-
-  const displayName = matchedRoster?.display_name || matchedClick?.display_name || matchedDemo?.name || (cleanUserId.includes("@") ? cleanUserId.split("@")[0].replace(/[._-]/g, " ") : "Learner");
-  const email = matchedRoster?.email || matchedClick?.email || matchedDemo?.email || (cleanUserId.includes("@") ? cleanUserId : "learner@gmail.com");
-  const cohortName = matchedRoster?.cohort_name || (DEMO_COHORT.memberNames?.includes(displayName) ? DEMO_COHORT.name : "Active Learning Cohort");
-  const role = matchedRoster?.role || matchedDemo?.role || "learner";
-  const joinedAt = matchedRoster?.joined_at || matchedRoster?.created_at || new Date(Date.now() - 3600000 * 24 * 5).toISOString();
-
-  const isPriya = cleanUserId === "user-dt-learner-priya" || displayName.toLowerCase().includes("priya");
-  const isFatima = cleanUserId === "user-sara-learner-fatima" || displayName.toLowerCase().includes("fatima");
-
-  const trackTitle = isPriya
-    ? "Digital Workforce AI Track"
-    : isFatima
-    ? "CAP Cohort 3 Curriculum Track"
-    : `${cohortName || "Workforce"} Foundation Track`;
-
-  const trackCourses = [
-    {
-      id: "demo-course-ai",
-      title: "AI Fundamentals",
-      category: "AI",
-      progress: 100,
-      completedAt: new Date(Date.now() - 3600000 * 24 * 2).toISOString(),
-      orderIndex: 0,
-      status: "completed",
-    },
-    {
-      id: "demo-course-data",
-      title: "Data Literacy for Teams",
-      category: "Data",
-      progress: isPriya ? 65 : 45,
-      completedAt: null,
-      orderIndex: 1,
-      status: "in_progress",
-    },
-    {
-      id: "demo-course-leadership",
-      title: "Leadership Essentials",
-      category: "Leadership",
-      progress: isPriya ? 25 : 0,
-      completedAt: null,
-      orderIndex: 2,
-      status: isPriya ? "in_progress" : "assigned",
-    },
-    {
-      id: "demo-course-compliance",
-      title: "Workplace Compliance 101",
-      category: "Compliance",
-      progress: 0,
-      completedAt: null,
-      orderIndex: 3,
-      status: "assigned",
-    },
-  ];
-
-  const enrollments = trackCourses.map((c, i) => ({
-    id: `enr-${cleanUserId}-${c.id}`,
-    courseId: c.id,
-    title: c.title,
-    category: c.category,
-    progress: c.progress,
-    completedAt: c.completedAt,
-    enrolledAt: new Date(Date.now() - 3600000 * 24 * (5 - i)).toISOString(),
-    status: c.status,
-  }));
-
-  const completedCount = enrollments.filter((e) => e.completedAt).length;
-  const avgProgress = Math.round(enrollments.reduce((s, e) => s + e.progress, 0) / enrollments.length);
-
-  return {
-    isPreview: true,
-    profile: {
-      id: cleanUserId,
-      display_name: displayName,
-      email: email,
-      department: matchedRoster?.department || "Operations",
-      school: matchedRoster?.school || "Technology & Business",
-      bio: matchedRoster?.bio || "Enrolled learner in good standing.",
-      created_at: joinedAt,
-    },
-    membership: {
-      organization_id: organizationId || "tech-learning",
-      role: role,
-      status: matchedRoster?.status || "active",
-      joined_at: joinedAt,
-    },
-    roles: [role],
-    certificates: [
-      {
-        id: `cert-${cleanUserId}-1`,
-        title: "AI Fundamentals",
-        certificate_title: "AI Fundamentals",
-        issued_at: new Date(Date.now() - 3600000 * 24 * 2).toISOString(),
-        certificate_number: `TAI-2026-${cleanUserId.slice(-4).toUpperCase()}`,
-      },
-    ],
-    stats: {
-      total_points: 380,
-      streak_days: 4,
-      rank: 2,
-    },
-    compliance: [
-      {
-        id: `comp-${cleanUserId}-1`,
-        title: "Workplace Compliance 101",
-        status: "in_progress",
-        dueAt: new Date(Date.now() + 3600000 * 24 * 7).toISOString(),
-        completedAt: null,
-      },
-    ],
-    cohorts: [
-      {
-        id: "cap-cohort-3",
-        name: cohortName || "Career Acceleration Programme (CAP) · Cohort 3",
-        memberRowId: `cm-${cleanUserId}`,
-      },
-    ],
-    tracks: [
-      {
-        id: `track-${cleanUserId}`,
-        title: trackTitle,
-        status: "in_progress",
-        courses: trackCourses,
-      },
-    ],
-    enrollments,
-    completedCount,
-    avgProgress,
-  };
+  if (!supabase) throw new Error("Learning progress requires a connected organization.");
+  if (!isRealDatabaseId(userId)) return { enrollments: [], tracks: [], cohorts: [], unavailableReason: "Choose a registered member to view saved learning progress." };
+  const orgId = await resolveOrganizationId(organizationId);
+  if (!isRealDatabaseId(orgId)) throw new Error("Select a saved organization to view learning progress.");
+  if (cohortId && !isRealDatabaseId(cohortId)) throw new Error("Select a saved cohort to view learning progress.");
+  const { data, error } = await supabase.rpc("get_member_learning_track", { p_org_id: orgId, p_user_id: userId, p_cohort_id: cohortId });
+  if (error) throw error;
+  if (!data) throw new Error("No learning record was returned for this member. Please retry.");
+  const interests = await fetchMemberLearningInterests(orgId, userId, cohortId);
+  return { ...data, learningInterests: Array.isArray(interests) ? interests : [] };
 }
 
 export async function fetchInstructorCohortWorkspace(cohortId) {
   if (!supabase) throw new Error("Teaching assignments require a connected organization.");
   const isCohortUuid = isRealDatabaseId(cohortId);
   if (!isCohortUuid) {
-    return {
-      cohort: { id: cohortId, name: "Demo Cohort" },
-      members: [],
-      resources: [],
-      sessions: [],
-    };
+    throw new Error("Select a saved cohort to open its workspace.");
   }
   const { data, error } = await supabase.rpc("get_instructor_cohort_workspace", { p_cohort_id: cohortId });
   if (error) throw error;

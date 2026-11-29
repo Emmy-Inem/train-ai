@@ -6,7 +6,6 @@ import { useSupabaseQuery } from "../../lib/useSupabaseQuery.js";
 import { fetchPlatformSettings, upsertPlatformSetting } from "../../lib/api/platform.js";
 
 import { Database, Trash2, RefreshCw, CheckCircle2, Server } from "lucide-react";
-import { isMockDataEnabled, setMockDataEnabled, purgeAllMockData, restoreMockData, subscribeToMockDataChanges } from "../../lib/mockDataManager.js";
 import { SUPABASE_PROJECTS } from "../../services/supabaseClient.js";
 
 const PROJECT_LABELS = {
@@ -91,37 +90,6 @@ export function PlatformSettingsScreen({ activeProject, projectSessionStatus, on
     } catch (err) {
       showToast(err.message || "Could not save setting");
     }
-  }
-
-  const [mockDataActive, setMockDataActive] = useState(() => isMockDataEnabled());
-  useEffect(() => {
-    return subscribeToMockDataChanges((enabled) => setMockDataActive(enabled));
-  }, []);
-
-  function handleToggleMockData(enabled) {
-    setMockDataEnabled(enabled);
-    setMockDataActive(enabled);
-    showToast(enabled ? "Mock / Demo data enabled" : "Real database mode active (Mock data disabled)");
-  }
-
-  function handlePurgeAllMock() {
-    if (window.confirm("Are you sure you want to purge all mock data? The entire platform will switch to live Supabase database records only.")) {
-      purgeAllMockData();
-      setMockDataActive(false);
-      showToast("All mock data purged! Real database mode is now live.");
-      setTimeout(() => {
-        window.location.reload();
-      }, 500);
-    }
-  }
-
-  function handleRestoreMock() {
-    restoreMockData();
-    setMockDataActive(true);
-    showToast("Demo & mock masterclasses restored for testing.");
-    setTimeout(() => {
-      window.location.reload();
-    }, 500);
   }
 
   return (

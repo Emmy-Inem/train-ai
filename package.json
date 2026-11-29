@@ -17,7 +17,8 @@
     "test:pages:browser": "node scripts/audit/page-checks.mjs && node scripts/audit/page-interactions.mjs",
     "test:cap": "node scripts/audit/cap-database.mjs && node --test scripts/audit/data-display.test.mjs",
     "test:youtube": "node scripts/audit/youtube-database.mjs && node --test scripts/audit/youtube-providers.test.mjs",
-    "test:sessions": "node --test scripts/audit/cohort-session-draft.test.mjs"
+    "test:sessions": "node --test scripts/audit/cohort-session-draft.test.mjs",
+    "test:organizations": "node --test scripts/audit/organization-deletion-client.test.mjs scripts/audit/production-records.test.mjs && node scripts/audit/organization-deletion.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.110.9",

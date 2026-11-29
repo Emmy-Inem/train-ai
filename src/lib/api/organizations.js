@@ -634,90 +634,11 @@ export function isDemoOrganization(org) {
   return false;
 }
 
+// Routing hints for real tenants only. Directory rows and seat counts come from the database.
 export const PUBLIC_ORGANIZATIONS_DIRECTORY = [
-  {
-    id: CANONICAL_SARA_ORG_UUID,
-    legacyId: "sara-org-1",
-    name: "Sara Foundation Africa",
-    slug: "sara-foundation",
-    category: "Foundation & Social Impact",
-    badge: "Foundation Partner",
-    projectKey: SUPABASE_PROJECTS.SARA_FOUNDATION,
-    defaultPromoCode: "SARA-FOUNDATION",
-    seats: 350,
-    max_users: 350,
-  },
-  {
-    id: "sara-org-2",
-    canonicalOrgId: CANONICAL_SARA_ORG_UUID,
-    name: "Sara Youth Tech Fellowship",
-    slug: "sara-fellowship",
-    category: "Fellowship Programme",
-    badge: "Foundation Partner",
-    projectKey: SUPABASE_PROJECTS.SARA_FOUNDATION,
-    defaultPromoCode: "SARA-FOUNDATION",
-    seats: 350,
-    max_users: 350,
-  },
-  {
-    id: "sara-org-3",
-    canonicalOrgId: CANONICAL_SARA_ORG_UUID,
-    name: "Sara Digital Women Initiative",
-    slug: "sara-women",
-    category: "Social Impact Initiative",
-    badge: "Foundation Partner",
-    projectKey: SUPABASE_PROJECTS.SARA_FOUNDATION,
-    defaultPromoCode: "SARA-FOUNDATION",
-    seats: 350,
-    max_users: 350,
-  },
-  {
-    id: CANONICAL_DIGITAL_TRAINING_UUID,
-    legacyId: "digital-users-org",
-    name: "Digital Training Organization",
-    slug: "tech-learning",
-    category: "Open Learning Community",
-    badge: "Open Access",
-    projectKey: SUPABASE_PROJECTS.ORGANIZATION_DB,
-    defaultPromoCode: "FOUNDATION-FREE",
-  },
-  {
-    id: CANONICAL_TRAINAI_PLATFORM_UUID,
-    legacyId: "trainai-hq",
-    name: "Train AI Academy",
-    slug: "trainai-ltd",
-    category: "AI & Workforce Academy",
-    badge: "Official Academy",
-    projectKey: SUPABASE_PROJECTS.ORGANIZATION_DB,
-    defaultPromoCode: "TRAINAI-FOUNDATION",
-    seats: 1000,
-    max_users: 1000,
-    free_seats: 1000,
-  },
-  {
-    id: "b2b-org-1",
-    name: "Apex Global Learning Academy",
-    slug: "apex-learning",
-    category: "Training Provider",
-    badge: "Academy",
-    projectKey: SUPABASE_PROJECTS.ORGANIZATION_DB,
-  },
-  {
-    id: "b2b-org-2",
-    name: "Nexus AI Corporate Institute",
-    slug: "nexus-corporate",
-    category: "Enterprise Workforce",
-    badge: "Enterprise",
-    projectKey: SUPABASE_PROJECTS.ORGANIZATION_DB,
-  },
-  {
-    id: "b2b-org-3",
-    name: "Horizon Enterprise Workforce",
-    slug: "horizon-workforce",
-    category: "Enterprise Workforce",
-    badge: "Enterprise",
-    projectKey: SUPABASE_PROJECTS.ORGANIZATION_DB,
-  },
+ { id: CANONICAL_SARA_ORG_UUID, legacyId: "sara-org-1", name: "Sara Foundation Africa", slug: "sara-foundation", projectKey: SUPABASE_PROJECTS.SARA_FOUNDATION, defaultPromoCode: "SARA-FOUNDATION" },
+ { id: CANONICAL_DIGITAL_TRAINING_UUID, legacyId: "digital-users-org", name: "Digital Training Organization", slug: "tech-learning", projectKey: SUPABASE_PROJECTS.ORGANIZATION_DB, defaultPromoCode: "FOUNDATION-FREE" },
+ { id: CANONICAL_TRAINAI_PLATFORM_UUID, legacyId: "trainai-hq", name: "Train AI Platform", slug: "train-ai-ltd", projectKey: SUPABASE_PROJECTS.ORGANIZATION_DB, defaultPromoCode: "TRAINAI-FOUNDATION" }
 ];
 
 /**
@@ -738,10 +659,6 @@ export async function fetchAvailableOrganizations(searchQuery = "") {
     }
     return slug || String(org?.name || "").trim().toLowerCase();
   };
-
-  for (const item of PUBLIC_ORGANIZATIONS_DIRECTORY) {
-    mergedByKey.set(normalizeKey(item), { ...item, isExisting: true });
-  }
 
   const clientsToProbe = [
     { key: SUPABASE_PROJECTS.SARA_FOUNDATION, client: getSupabaseClientForProject(SUPABASE_PROJECTS.SARA_FOUNDATION) },
@@ -882,46 +799,11 @@ export function clearPendingOrganizationJoin() {
  * Fetches public display info (name, logo, slug) for an organization by ID or slug.
  */
 export async function fetchOrganizationPublicInfo(orgIdOrSlug) {
-  const target = (orgIdOrSlug || "").trim();
-  if (!target) return null;
-
-  const lowerTarget = target.toLowerCase();
-  const directoryMatch = PUBLIC_ORGANIZATIONS_DIRECTORY.find(
-    (item) =>
-      item.id.toLowerCase() === lowerTarget ||
-      item.slug.toLowerCase() === lowerTarget ||
-      item.name.toLowerCase() === lowerTarget ||
-      (lowerTarget.includes("sara") && item.slug === "sara-foundation")
-  );
-
-  if (!supabase) {
-    return (
-      directoryMatch || {
-        id: target,
-        name: target.replace(/[-_]/g, " ").replace(/\b\w/g, (l) => l.toUpperCase()),
-        slug: target,
-      }
-    );
-  }
-
-  try {
-    let query = supabase.from("organizations").select("id, name, slug, logo_url");
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(target);
-    if (isUuid) {
-      query = query.eq("id", target);
-    } else {
-      query = query.eq("slug", target);
-    }
-    const { data, error } = await query.maybeSingle();
-    if (!error && data) return data;
-  } catch {}
-
-  if (directoryMatch) return directoryMatch;
-  return {
-    id: target,
-    name: target.replace(/[-_]/g, " ").replace(/\b\w/g, (l) => l.toUpperCase()),
-    slug: target,
-  };
+ const target = String(orgIdOrSlug || "").trim().toLowerCase();
+ if (!target) return null;
+ const hint = PUBLIC_ORGANIZATIONS_DIRECTORY.find(item => [item.id, item.legacyId, item.slug, item.name].some(value => value?.toLowerCase() === target));
+ const rows = await fetchAvailableOrganizations();
+ return rows.find(row => row.id === hint?.id || [row.id, row.slug, row.name].some(value => value?.toLowerCase() === target)) || null;
 }
 
 /**
@@ -1004,37 +886,7 @@ export async function joinOrganizationByReferral(orgIdOrSlug, preferredRole = "l
     });
   }
 
-  if (!supabase) {
-    // Demo mode: link the session locally and register in persistent roster
-    try {
-      const saved = getRosterStorage(AUTH_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed?.user) {
-          parsed.user.user_metadata = {
-            ...(parsed.user.user_metadata || {}),
-            organization_id: orgId,
-            organization_slug: orgSlug,
-            organization_name: orgName,
-            role: resolvedRole
-          };
-          setRosterStorage(AUTH_STORAGE_KEY, JSON.stringify(parsed));
-        }
-      }
-    } catch {}
-    clearPendingOrganizationJoin();
-    return {
-      success: true,
-      organizationId: orgId,
-      organizationSlug: orgSlug,
-      organizationName: orgName,
-      role: resolvedRole,
-      status: "active",
-      join_source: "shareable_link",
-      referral_link: refUrl,
-      demo: true
-    };
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
 
   // Attempt 1: Call join_organization_by_invite with (p_org_target, p_role)
   try {
@@ -1201,9 +1053,7 @@ export async function joinDefaultOrganization(userInfo = {}) {
     });
   }
 
-  if (!supabase) {
-    return { success: true, demo: true, organizationId: "tech-learning" };
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { data, error } = await supabase.rpc("join_default_organization");
     if (error) {
@@ -1272,35 +1122,7 @@ export async function registerOrganization(orgName, { promoCode = "", paymentRef
     return { success: false, error: "A valid Foundation Code or verified payment reference is required." };
   }
 
-  if (!supabase) {
-    // Demo mode: patch session
-    try {
-      const saved = localStorage.getItem(AUTH_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        parsed.role = "admin";
-        if (parsed.user) {
-          parsed.user.user_metadata = {
-            ...(parsed.user.user_metadata || {}),
-            role: "admin",
-            organization_name: trimmed,
-            plan: "starter",
-            is_foundation_grant: !!normalizedPromo,
-          };
-        }
-        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(parsed));
-        if (parsed.user?.email) {
-          setDemoRoleForEmail(parsed.user.email, "admin");
-        }
-      }
-    } catch {}
-    return {
-      success: true,
-      organizationId: `demo_org_${Date.now()}`,
-      demo: true,
-      is_free_grant: !!normalizedPromo
-    };
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
 
   try {
     // Try the enhanced payment / promo RPC first
@@ -1518,7 +1340,7 @@ export async function fetchOrgLeaderboardSettings(organizationId) {
 }
 
 export async function updateOrgLeaderboardSettings(organizationId, patch) {
-  if (!supabase || !organizationId) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !organizationId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { data: existing, error: fetchError } = await supabase
       .from("organizations")
@@ -1564,7 +1386,7 @@ export async function fetchOrgGamificationSettings(organizationId) {
 }
 
 export async function updateOrgGamificationSettings(organizationId, patch) {
-  if (!supabase || !organizationId) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !organizationId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { data: existing, error: fetchError } = await supabase
       .from("organizations")
@@ -1583,7 +1405,6 @@ export async function updateOrgGamificationSettings(organizationId, patch) {
     return { success: false, error: e?.message || "Could not save gamification settings." };
   }
 }
-
 
 // Payment gateway & payout accounts for the organization.
 // Allows organizations to connect their Paystack Subaccount / API keys (for NGN/GHS/KES/ZAR),
@@ -1636,7 +1457,7 @@ export async function fetchOrgPaymentGatewaySettings(organizationId) {
 }
 
 export async function updateOrgPaymentGatewaySettings(organizationId, patch) {
-  if (!supabase || !organizationId) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !organizationId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { data: existing, error: fetchError } = await supabase
       .from("organizations")
@@ -1734,7 +1555,6 @@ export async function resolveOrgPaymentGateway(organizationId) {
   };
 }
 
-
 // Organization subscription payment - the real fix for "organizations have
 // to pay to see the admin dashboard." See 0114_organization_subscription_payment.sql
 // for the full design and its one honest trust-boundary caveat.
@@ -1820,7 +1640,7 @@ export async function startOrganizationSubscriptionPayment({ orgId, tier, email,
 }
 
 export async function applyOrganizationSubscriptionPayment(orgId, tier, provider, reference, amount) {
-  if (!supabase || !orgId) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !orgId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { data, error } = await supabase.rpc("apply_organization_subscription_payment", {
       p_org_id: orgId, p_tier: tier, p_provider: provider, p_reference: reference, p_amount: amount ?? null,
@@ -1854,7 +1674,7 @@ export async function fetchOrgFeatures(orgId, featureKeys) {
 }
 
 export async function setOrgFeatureFlag(orgId, featureKey, enabled, setBy) {
-  if (!supabase || !orgId) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !orgId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { error } = await supabase
       .from("organization_feature_flags")
@@ -1929,14 +1749,7 @@ export async function fetchOrgSeatsSummary(organizationId) {
 
   const defaultPurchased = (isSara ? 350 : isPlatformOwner ? 1000 : 50) + locallyGranted;
 
-  if (!supabase) {
-    const used = isSara ? 24 : isPlatformOwner ? 12 : 8;
-    return {
-      purchased: defaultPurchased,
-      used,
-      available: Math.max(0, defaultPurchased - used),
-    };
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
 
   try {
     let targetOrgId = organizationId;
@@ -2057,17 +1870,7 @@ export async function grantFreeSeats(organizationId, seats, reason = "Platform O
     localStorage.setItem(key, String(prev + qty));
   } catch {}
 
-  if (!supabase) {
-    const base = isSara ? 350 : isPlatformOwner ? 1000 : 50;
-    return {
-      success: true,
-      summary: {
-        purchased: base + qty,
-        used: 10,
-        available: base + qty - 10,
-      },
-    };
-  }
+  if (!supabase) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
 
   try {
     let targetOrgId = organizationId;
@@ -2138,7 +1941,7 @@ export async function grantFreeSeats(organizationId, seats, reason = "Platform O
 }
 
 export async function purchaseSeats(organizationId, seats, amount, paymentReference) {
-  if (!supabase || !organizationId) return { success: false, error: "Not available in demo mode." };
+  if (!supabase || !organizationId) { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
   try {
     const { data, error } = await supabase.rpc("purchase_seats", {
       p_organization_id: organizationId, p_seats: seats, p_amount: amount, p_payment_reference: paymentReference,
@@ -2274,7 +2077,7 @@ export async function attributeReferralSignupIfPending(newUserId) {
 
 /**
  * Fetch all learners pending approval to join the organization before consuming a seat
- * @param {string} orgId 
+ * @param {string} orgId
  * @returns {Promise<Array>}
  */
 export async function fetchPendingOrgJoinRequests(orgId) {
@@ -2298,24 +2101,7 @@ export async function fetchPendingOrgJoinRequests(orgId) {
       referral_link: m.referral_link || getOrganizationJoinUrl(orgId),
     }));
 
-  if (!supabase || orgId === "demo-org-id") {
-    if (rosterPending.length > 0) return rosterPending;
-    return [
-      {
-        id: "demo-pending-1",
-        user_id: "demo-user-p1",
-        organization_id: orgId,
-        role: "learner",
-        status: "pending",
-        joined_at: new Date(Date.now() - 3600000 * 4).toISOString(),
-        display_name: "Chukwudi Okafor",
-        email: "c.okafor@example.com",
-        join_source: "shareable_link",
-        referral_link: getOrganizationJoinUrl(orgId),
-        avatar_url: null
-      }
-    ];
-  }
+  if (!supabase || orgId === "demo-org-id") { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
 
   try {
     let resolvedOrgId = orgId;
@@ -2415,17 +2201,15 @@ export async function fetchPendingOrgJoinRequests(orgId) {
 
 /**
  * Approve a pending learner into the organization, allocating a paid seat
- * @param {string} orgId 
- * @param {string} userId 
+ * @param {string} orgId
+ * @param {string} userId
  * @returns {Promise<{ success: boolean, error?: string }>}
  */
 export async function approveOrgJoinRequest(orgId, userId) {
   if (!orgId || !userId) return { success: false, error: "Missing required parameters." };
   updateReferralRosterMemberStatus(userId, "active");
 
-  if (!supabase || orgId === "demo-org-id") {
-    return { success: true };
-  }
+  if (!supabase || orgId === "demo-org-id") { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
 
   try {
     const { data: rpcData, error: rpcErr } = await supabase.rpc("approve_organization_member", {
@@ -2447,17 +2231,15 @@ export async function approveOrgJoinRequest(orgId, userId) {
 
 /**
  * Reject / Decline a pending learner join request without consuming any seat
- * @param {string} orgId 
- * @param {string} userId 
+ * @param {string} orgId
+ * @param {string} userId
  * @returns {Promise<{ success: boolean, error?: string }>}
  */
 export async function rejectOrgJoinRequest(orgId, userId) {
   if (!orgId || !userId) return { success: false, error: "Missing required parameters." };
   updateReferralRosterMemberStatus(userId, "rejected");
 
-  if (!supabase || orgId === "demo-org-id") {
-    return { success: true };
-  }
+  if (!supabase || orgId === "demo-org-id") { throw new Error("Platform data is unavailable. Please reconnect and try again."); }
 
   try {
     const { data: rpcData, error: rpcErr } = await supabase.rpc("reject_organization_member", {

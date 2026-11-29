@@ -1,13 +1,13 @@
 import { LoadingSkeleton } from "./../../components/common/PageLoadingBoundary.jsx";
 import React, { useState, useContext } from "react";
 import { TopBar, Tag, ToastContext } from "../components/PlatformUI.jsx";
-import { 
-  Users, BookOpen, X, StickyNote, Plus, Video, 
-  MessageCircle, Calendar, ShieldCheck, ChevronRight, UserPlus 
+import {
+  Users, BookOpen, X, StickyNote, Plus, Video,
+  MessageCircle, Calendar, ShieldCheck, ChevronRight, UserPlus
 } from "lucide-react";
 import { useSupabaseQuery } from "../../lib/useSupabaseQuery.js";
-import { 
-  fetchMyManagedStudyGroups, fetchStudyGroupMembers, 
+import {
+  fetchMyManagedStudyGroups, fetchStudyGroupMembers,
   removeStudyGroupMember, updateStudyGroupDetails, createStudyGroup,
   fetchStudyGroupMessages, sendStudyGroupMessage,
 } from "../../lib/api/schemaHelper.js";
@@ -29,33 +29,13 @@ export function MentorStudyGroupsScreen({ mentorId, orgId, orgSelector }) {
   const rawGroups = groupsQuery.data || [];
 
   // Fallback demo study groups aligned with CAP and FLIP
-  const defaultGroups = [
-    {
-      id: "demo-group-1",
-      name: "CAP Study Circle",
-      courses: { title: "Career Acceleration Programme (CAP)" },
-      description: "Weekly collaborative review for CAP cohort members.",
-      membersCount: 0,
-      nextMeetup: "TBD",
-      image: DEFAULT_GROUP_IMAGE
-    },
-    {
-      id: "demo-group-2",
-      name: "FLIP Fellowship Working Group",
-      courses: { title: "FLIP Fellowship" },
-      description: "Collaborative research and venture peer-reviews for FLIP fellows.",
-      membersCount: 0,
-      nextMeetup: "TBD",
-      image: DEFAULT_GROUP_IMAGE
-    }
-  ];
 
   const groups = rawGroups.length > 0 ? rawGroups.map((g) => ({
     ...g,
     image: g.image || g.cover_image || DEFAULT_GROUP_IMAGE,
     membersCount: g.members_count || 0,
     nextMeetup: g.next_meetup || "TBD"
-  })) : (isMockDataEnabled() ? defaultGroups : []);
+  })) : [];
 
   const activeGroup = groups.find((g) => g.id === selectedGroupId) || groups[0];
 
@@ -70,19 +50,14 @@ export function MentorStudyGroupsScreen({ mentorId, orgId, orgSelector }) {
   );
 
   const rawMembers = membersQuery.data || [];
-  const defaultMembers = [
-    { user_id: "m-1", display_name: "Fatima Diallo", role: "lead", email: "fatima@gmail.com" },
-    { user_id: "m-2", display_name: "Marcus Webb", role: "member", email: "marcus@gmail.com" },
-    { user_id: "m-3", display_name: "Liam Torres", role: "member", email: "liam@gmail.com" },
-    { user_id: "m-4", display_name: "Priya Nair", role: "member", email: "priya@gmail.com" }
-  ];
-  const members = rawMembers.length > 0 ? rawMembers : (isMockDataEnabled() ? defaultMembers : []);
+
+  const members = rawMembers.length > 0 ? rawMembers : [];
 
   return (
     <div className="ta-fade">
       <TopBar title="My Study Groups" sub="Facilitate student study circles, peer code reviews, and weekly live labs" orgSelector={orgSelector} />
       <div className="ta-content" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-        
+
         <div className="ta-hero-banner anim-fluid-entrance">
           <div className="tai-glow-cyan" />
           <div className="ta-hero-inner">
@@ -114,14 +89,14 @@ export function MentorStudyGroupsScreen({ mentorId, orgId, orgSelector }) {
 
         {/* Two-Column Grid: Groups Roster + Selected Group Studio */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: 20, alignItems: "flex-start" }}>
-          
+
           {/* Left Column: Groups List & Create Box */}
           <div className="ta-col ta-gap14">
-            
+
             <div className="ta-card" style={{ padding: "18px 20px", background: "var(--surface)", border: "1px solid var(--border)" }}>
               <div className="ta-title" style={{ fontSize: 16, fontWeight: 600 }}>Create New Study Circle</div>
               <div className="ta-sub" style={{ fontSize: 12, color: "var(--text-3)", marginTop: 2 }}>Form a focused group for a specific course module or capstone</div>
-              
+
               <div className="ta-row ta-gap8 ta-mt14">
                 <input
                   className="ta-input"

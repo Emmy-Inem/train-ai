@@ -1,9 +1,9 @@
 import { LoadingSkeleton } from "./../../components/common/PageLoadingBoundary.jsx";
 import React, { useState, useContext } from "react";
 import { TopBar, Tag, ToastContext } from "../components/PlatformUI.jsx";
-import { 
-  DollarSign, Send, CreditCard, Building2, Wallet, 
-  ArrowUpRight, Download, Clock, ShieldCheck, CheckCircle2, 
+import {
+  DollarSign, Send, CreditCard, Building2, Wallet,
+  ArrowUpRight, Download, Clock, ShieldCheck, CheckCircle2,
   AlertTriangle, RefreshCw, ChevronRight, HelpCircle
 } from "lucide-react";
 import { useSupabaseQuery } from "../../lib/useSupabaseQuery.js";
@@ -31,15 +31,8 @@ export function AdministrativeScreen({ mentorId, mentorProfileQuery, currentUser
   const refundsQuery = useSupabaseQuery(async () => mentorId ? fetchRefundRequestsForMentor(mentorId) : [], [mentorId]);
 
   const rawEarnings = earningsQuery.data || [];
-  
-  const defaultEarnings = [
-    { id: "e-1", earning_type: "1:1 Clarification Session", amount: 85.00, status: "available", created_at: new Date(Date.now() - 86400000 * 2).toISOString(), learner_name: "Fatima Diallo" },
-    { id: "e-2", earning_type: "Spatial UI Cohort Workshop", amount: 350.00, status: "available", created_at: new Date(Date.now() - 86400000 * 5).toISOString(), learner_name: "Cohort Batch 4" },
-    { id: "e-3", earning_type: "Module Code Review & Grading", amount: 45.00, status: "available", created_at: new Date(Date.now() - 86400000 * 7).toISOString(), learner_name: "Liam Torres" },
-    { id: "e-4", earning_type: "1:1 Architecture Mentorship", amount: 120.00, status: "pending", created_at: new Date(Date.now() - 86400000 * 1).toISOString(), learner_name: "Marcus Webb" },
-  ];
 
-  const earnings = rawEarnings.length > 0 ? rawEarnings : (isMockDataEnabled() ? defaultEarnings : []);
+  const earnings = rawEarnings.length > 0 ? rawEarnings : [];
   const totalEarnings = earnings.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   const pendingEarnings = earnings.filter(e => e.status === "pending").reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   const availableEarnings = earnings.filter(e => e.status === "available" || e.status === "paid" || e.status == null).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
@@ -100,7 +93,7 @@ export function AdministrativeScreen({ mentorId, mentorProfileQuery, currentUser
     <div className="ta-fade">
       <TopBar title="Earnings & Payouts" sub="Track teaching revenue, automated withdrawals, and dispute resolutions" />
       <div className="ta-content" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-        
+
         <div className="ta-hero-banner anim-fluid-entrance">
           <div className="tai-glow-emerald" />
           <div className="ta-hero-inner">
@@ -125,7 +118,7 @@ export function AdministrativeScreen({ mentorId, mentorProfileQuery, currentUser
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 16 }}>
-          
+
           <div className="ta-card" style={{ padding: "20px 22px", background: "var(--surface)", border: "1px solid var(--border)" }}>
             <div className="ta-row ta-between">
               <span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--text-3)", textTransform: "uppercase", letterSpacing: "0.04em" }}>Available For Withdrawal</span>
@@ -256,7 +249,7 @@ export function AdministrativeScreen({ mentorId, mentorProfileQuery, currentUser
 
         {tab === "payouts" && (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: 20 }}>
-            
+
             <div className="ta-card" style={{ padding: "22px 24px", background: "var(--surface)", border: "1px solid var(--border)" }}>
               <div className="ta-title" style={{ fontSize: 16, fontWeight: 600 }}>Request a Payout Withdrawal</div>
               <div className="ta-sub" style={{ fontSize: 12, color: "var(--text-3)", marginTop: 2 }}>Transfer your available balance to your preferred payout method</div>
@@ -415,7 +408,7 @@ export function AdministrativeScreen({ mentorId, mentorProfileQuery, currentUser
                     <Tag tone={r.status === "approved" ? "success" : r.status === "declined" ? "danger" : "warning"}>{r.status}</Tag>
                   </div>
                   <div style={{ fontSize: 12.5, marginTop: 8, color: "var(--text-2)" }}>"{r.details || "Requesting review of session attendance fee."}"</div>
-                  
+
                   {r.status === "pending" && (
                     <div className="ta-col ta-gap8 ta-mt12">
                       <input
