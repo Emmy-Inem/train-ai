@@ -25,6 +25,7 @@ import {
   fetchPlatformLessonCount
 } from "../../lib/api/live/ownerLive.js";
 import { PlatformUserReferralTracker } from "./OrganizationsScreen.jsx";
+import { isDemoOrganization } from "../../lib/api/organizations.js";
 
 const FEATURE_COLORS = ["#3B82F6", "#EC4899", "#10B981", "#8B5CF6", "#F59E0B", "#06B6D4"];
 

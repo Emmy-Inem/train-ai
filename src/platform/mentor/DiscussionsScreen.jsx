@@ -1,6 +1,6 @@
 import { LoadingSkeleton } from "./../../components/common/PageLoadingBoundary.jsx";
 import React, { useState, useContext } from "react";
-import { TopBar, Tag, ToastContext } from "../components/PlatformUI.jsx";
+import { TopBar, Tag, Avatar, ToastContext } from "../components/PlatformUI.jsx";
 import { 
   CheckCircle2, MessageCircle, Search, Filter, Brain, 
   Send, ThumbsUp, HelpCircle, BookOpen, Clock, ChevronDown, 
@@ -28,7 +28,7 @@ export function DiscussionsScreen({ mentorId, orgSelector }) {
       title: "How do we handle state hydration in Spatial UI ViewTransitions?",
       description: "In Module 4 of the Spatial UI course, when navigating between the 3D model inspector and the telemetry card, the CSS view transition resets the rotation state. Should we persist coordinates in localStorage or a global zustand store?",
       mentee: "Fatima Diallo",
-      menteeAvatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80",
+      menteeAvatar: null,
       course: "Spatial UI & VisionOS Tokens",
       module: "Module 4 • Spatial State",
       createdAt: "3 hours ago",
@@ -48,7 +48,7 @@ export function DiscussionsScreen({ mentorId, orgSelector }) {
       title: "Clarification on Vector Embeddings cosine similarity threshold",
       description: "For the retrieval augmented generation (RAG) capstone, what cosine distance cutoff do you recommend for filtering out irrelevant company policy documents?",
       mentee: "Marcus Webb",
-      menteeAvatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120&auto=format&fit=crop&q=80",
+      menteeAvatar: null,
       course: "Advanced Neural Networks & LLM Agents",
       module: "Module 2 • Vector Indexing",
       createdAt: "Yesterday",
@@ -61,7 +61,7 @@ export function DiscussionsScreen({ mentorId, orgSelector }) {
       title: "Figma Tokens export syntax for Dark Mode variables",
       description: "When exporting CSS custom properties from Figma Tokens Studio, should we use semantic tokens (--surface, --border) or raw hex color values?",
       mentee: "Priya Nair",
-      menteeAvatar: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=120&auto=format&fit=crop&q=80",
+      menteeAvatar: null,
       course: "Enterprise AI Architecture",
       module: "Module 1 • Token Architecture",
       createdAt: "3 days ago",
@@ -244,10 +244,11 @@ export function DiscussionsScreen({ mentorId, orgSelector }) {
                 {/* Question Header: Student info & Status */}
                 <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 220, flex: "1 1 260px" }}>
-                    <img
+                    <Avatar
                       src={d.menteeAvatar}
-                      alt=""
-                      style={{ width: 40, height: 40, borderRadius: 8, objectFit: "cover", flexShrink: 0, border: "1px solid var(--border)" }}
+                      initials={(d.mentee || "ST").slice(0, 2).toUpperCase()}
+                      size={40}
+                      style={{ borderRadius: 8, flexShrink: 0, border: "1px solid var(--border)" }}
                     />
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>

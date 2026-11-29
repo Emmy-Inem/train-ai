@@ -6,7 +6,7 @@ import { Skeleton, SkeletonCard } from "../../components/common/Skeleton.jsx";
 import {
   BookOpen, Users, ChevronRight, Zap,
   BarChart3, Bookmark,
-  GraduationCap, HelpCircle, ShieldCheck, Play
+  GraduationCap, HelpCircle, ShieldCheck, Play, Compass
 } from "lucide-react";
 import { calculateCohortProgress } from "../../lib/api/cohorts.js";
 
@@ -63,11 +63,15 @@ export function HomeScreen({
                 <h1 className="tai-hero-title" style={{ fontSize: "clamp(20px, 2.5vw, 26px)", fontWeight: 600, letterSpacing: "-0.025em", margin: 0, lineHeight: 1.2, color: "#FFFFFF" }}>
                   Welcome back, {userFirstName || "Learner"}
                 </h1>
-                <span
-                  style={{ background: "#2563EB", color: "#FFFFFF", padding: "3px 10px", borderRadius: 6, fontWeight: 600, fontSize: 11.5, letterSpacing: "0.02em", border: "1px solid rgba(255, 255, 255, 0.25)", display: "inline-flex", alignItems: "center" }}
+                <button
+                  type="button"
+                  onClick={() => goTab?.("learningPaths")}
+                  aria-label="Browse learning paths"
+                  title="Browse learning paths published by your organization"
+                  style={{ background: "#2563EB", color: "#FFFFFF", padding: "3px 10px", borderRadius: 6, fontWeight: 600, fontSize: 11.5, letterSpacing: "0.02em", border: "1px solid rgba(255, 255, 255, 0.25)", display: "inline-flex", alignItems: "center", cursor: "pointer", fontFamily: "inherit", textAlign: "left" }}
                 >
                   {activePathway?.title ? `Pathway: ${activePathway.title}` : (continueCourse?.category ? `${continueCourse.category} Track` : "No active pathway yet")}
-                </span>
+                </button>
               </div>
               <p className="tai-hero-desc" style={{ fontSize: 13.5, margin: 0, color: "#F8FAFC", fontWeight: 500, lineHeight: 1.45 }}>
                 {continueCourse ? `Pick up where you left off in ${continueCourse.title}.` : "Explore your courses to get started."}
@@ -95,7 +99,7 @@ export function HomeScreen({
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                   <CourseImage
-                    src={continueCourse.coverImageUrl || "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=400&auto=format&fit=crop&q=80"}
+                    src={continueCourse.coverImageUrl || continueCourse.image || "/course-placeholder.svg"}
                     alt={continueCourse.title}
                     style={{ width: 48, height: 48, borderRadius: 8, objectFit: "cover", flexShrink: 0, border: "1px solid rgba(255,255,255,0.2)" }}
                   />
@@ -348,7 +352,11 @@ export function HomeScreen({
               <div style={{ fontWeight: 600, fontSize: 13, color: "var(--text)" }}>Quick Access</div>
               <span style={{ fontSize: 11, color: "var(--text-3)" }}>Learner shortcuts</span>
             </div>
-            <div className="tai-home-shortcut-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, width: "100%", boxSizing: "border-box" }}>
+            <div className="tai-home-shortcut-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(64px, 1fr))", gap: 6, width: "100%", boxSizing: "border-box" }}>
+              <div className="tai-card-hover" style={{ cursor: "pointer", padding: "10px 3px", textAlign: "center", background: "var(--surface-3)", borderRadius: 8, border: "1px solid var(--border)", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }} onClick={() => goTab("learningPaths")}>
+                <Compass size={18} color="var(--primary)" style={{ margin: "0 auto" }} />
+                <div style={{ fontWeight: 600, fontSize: 10.5, marginTop: 4, color: "var(--text)", wordBreak: "break-word", lineHeight: 1.2 }}>Learning Paths</div>
+              </div>
               <div className="tai-card-hover" style={{ cursor: "pointer", padding: "10px 3px", textAlign: "center", background: "var(--surface-3)", borderRadius: 8, border: "1px solid var(--border)", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }} onClick={() => goTab("courses")}>
                 <BookOpen size={18} color="var(--primary)" style={{ margin: "0 auto" }} />
                 <div style={{ fontWeight: 600, fontSize: 10.5, marginTop: 4, color: "var(--text)", wordBreak: "break-word", lineHeight: 1.2 }}>Assigned Courses</div>
@@ -415,7 +423,7 @@ export function HomeScreen({
                 onClick={() => push("myProgress")}
               >
                 <BarChart3 size={13} color="var(--primary)" />
-                <span>Analytics</span>
+                <span>Analytics (Validating)</span>
               </button>
               <button
                 className="tai-btn tai-btn-outline"

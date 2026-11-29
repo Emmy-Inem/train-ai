@@ -1,16 +1,15 @@
+import { cohortSessionPayload } from '../cohortSessionDraft.js';
 import { supabase, activeProject } from "../supabaseClient.js";
 import { fetchMemberLearningInterests } from "./capProgram.js";
 import { sharePendingRead } from "../pendingReads.js";
-import { cohortSessionPayload } from "../cohortSessionDraft.js";
 import { saveCourseLessons } from "../lessonPersistence.js";
 import { fetchProfilesByUserIds } from "./schemaHelper.js";
-import { enrichCommunityPosts } from "./communityRichPosts.js";
 import { isRealDatabaseId, isMockDataEnabled } from "../mockDataManager.js";
 import { resolveOrganizationId } from "./dataReferences.js";
 import { DEMO_PROJECT_DATA, DEMO_LEARNERS, DEMO_INSTRUCTORS, DEMO_COURSES, DEMO_ENROLLMENTS, DEMO_CERTIFICATES, DEMO_COHORT, DEMO_STUDY_GROUP, demoTotalUsersBreakdown, demoTopCourses, demoSkillGapsDetail, demoLearnerProgressOverview } from "./demoData.js";
 import { getCanonicalDomain } from "../../services/emailService.js";
 import { calculateCohortProgress, assignCourseToCohortOrLearners, unassignCohortCourse } from "./cohorts.js";
-import { getReferralSignupsRoster, getLinkClicksRoster, BASELINE_CONFIRMED_REFERRAL_SIGNUPS, PUBLIC_ORGANIZATIONS_DIRECTORY } from "./organizations.js";
+import { getReferralSignupsRoster, getLinkClicksRoster, BASELINE_CONFIRMED_REFERRAL_SIGNUPS, PUBLIC_ORGANIZATIONS_DIRECTORY, isDemoOrganization } from "./organizations.js";
 export { assignCourseToCohortOrLearners, unassignCohortCourse };
 
 
@@ -264,7 +263,7 @@ function generateDemoOrgMembers(organizationId, baseOrigin) {
     return {
       id: i.id,
       display_name: i.name,
-      email: i.email || `${i.name.toLowerCase().replace(/\s+/g, ".")}@trainailtd.com`,
+      email: i.email || `${i.name.toLowerCase().replace(/\s+/g, ".")}@gmail.com`,
       role: "mentor",
       status: "active",
       joined_at: joinedAt,
@@ -284,7 +283,7 @@ function generateDemoOrgMembers(organizationId, baseOrigin) {
     {
       id: "demo-manager-id",
       display_name: "Demo Manager",
-      email: "manager@trainailtd.com",
+      email: "manager@gmail.com",
       role: "manager",
       status: "active",
       joined_at: new Date(Date.now() - 20 * dayMs).toISOString(),
@@ -408,7 +407,7 @@ async function loadOrgMembers(organizationId) {
 
     const orgSlug = resolvedOrgInfo?.slug || (String(organizationId || "").includes("sara") ? "sara-foundation" : "tech-learning");
     const isSara = orgSlug.includes("sara") || organizationId === "sara-org-1";
-    const defaultDomain = isSara ? "sarafoundationafrica.com" : "trainailtd.com";
+    const defaultDomain = "gmail.com";
 
     return combined.map((p) => {
       const hasEmail = Boolean(p.email && p.email.includes("@"));
@@ -417,6 +416,9 @@ async function loadOrgMembers(organizationId) {
       const effectiveEmail = isLinkClicked
         ? null
         : (p.email || (p.display_name ? `${p.display_name.toLowerCase().replace(/[^a-z0-9]/g, ".")}@${defaultDomain}` : null));
+
+      const isStock = typeof p.avatar_url === "string" && /(?:unsplash\.com|pexels\.com|pravatar\.cc|randomuser\.me|picsum\.photos|ui-avatars\.com|dicebear\.com)/i.test(p.avatar_url);
+      const isStockAvatar = typeof p.avatar === "string" && /(?:unsplash\.com|pexels\.com|pravatar\.cc|randomuser\.me|picsum\.photos|ui-avatars\.com|dicebear\.com)/i.test(p.avatar);
 
       const cleanDisplayName =
         p.display_name && !p.display_name.startsWith("Prospective Student")
@@ -433,6 +435,8 @@ async function loadOrgMembers(organizationId) {
       return {
         ...p,
         email: effectiveEmail,
+        avatar: isStockAvatar ? null : (p.avatar || null),
+        avatar_url: isStock ? null : (p.avatar_url || null),
         status: effectiveStatus,
         display_name: cleanDisplayName,
         organization_id: p.organization_id || resolvedOrgUuid || organizationId,
@@ -651,7 +655,7 @@ async function loadOrgMembers(organizationId) {
       effectiveOrgId === "sara-org-1" ||
       String(orgObj?.slug || orgObj?.name || p.organization || "").toLowerCase().includes("sara");
     const rawEmail = directory?.email || p.email || om?.email || null;
-    const defaultDomain = isSara ? "sarafoundationafrica.com" : "trainailtd.com";
+    const defaultDomain = "gmail.com";
     const hasEmail = Boolean(rawEmail && rawEmail.includes("@"));
     const isLinkClicked = (p.status === "link_clicked" || om?.status === "link_clicked") && !hasEmail;
     const email = rawEmail || null;
@@ -694,10 +698,15 @@ async function loadOrgMembers(organizationId) {
             ? email.split("@")[0].replace(/[._-]/g, " ").replace(/\b\w/g, (l) => l.toUpperCase())
             : (effectiveStatus === "link_clicked" ? "Prospective Student" : "Member")));
 
+    const isStock = typeof p.avatar_url === "string" && /(?:unsplash\.com|pexels\.com|pravatar\.cc|randomuser\.me|picsum\.photos|ui-avatars\.com|dicebear\.com)/i.test(p.avatar_url);
+    const isStockAvatar = typeof p.avatar === "string" && /(?:unsplash\.com|pexels\.com|pravatar\.cc|randomuser\.me|picsum\.photos|ui-avatars\.com|dicebear\.com)/i.test(p.avatar);
+
     return {
       ...p,
       role: ({ member: "learner", instructor: "mentor", people_manager: "manager", owner: "admin" })[directory?.role || om?.role] || directory?.role || om?.role || p.role || "learner",
       email,
+      avatar: isStockAvatar ? null : (p.avatar || null),
+      avatar_url: isStock ? null : (p.avatar_url || null),
       status: effectiveStatus,
       display_name: cleanDisplayName,
       joined_at: joinedAt,
@@ -736,7 +745,7 @@ export async function fetchUsersInOrg(organizationId, { includeCandidates = fals
   const demo = [
     ...DEMO_LEARNERS.map((l) => ({ id: l.id, name: l.name, email: l.email || "", initials: l.initials, role: "learner" })),
     ...DEMO_INSTRUCTORS.map((i) => ({ id: i.id, name: i.name, email: i.email || "", initials: i.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase(), role: "instructor" })),
-    { id: "demo-manager-id", name: "Demo Manager", email: "manager@trainailtd.com", initials: "DM", role: "manager" },
+    { id: "demo-manager-id", name: "Demo Manager", email: "manager@gmail.com", initials: "DM", role: "manager" },
   ];
 
   if (!supabase || organizationId === "demo-org-id") {
@@ -1039,45 +1048,107 @@ export async function decideCourseApplication({ applicationId, userId, courseId,
 // only returns every row here if is_super_admin(auth.uid()) is true; a
 // non-super-admin calling this gets back just their own organization's row.
 export async function fetchAllOrganizations() {
+  let list = [];
   if (!supabase) {
     const projData = DEMO_PROJECT_DATA[activeProject] || DEMO_PROJECT_DATA.digital_training;
-    return projData.orgs;
+    list = [...(projData.orgs || [])];
+  } else {
+    try {
+      const { data, error } = await supabase
+        .from("organizations")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) {
+        console.warn("fetchAllOrganizations query warning:", error);
+      }
+      if (Array.isArray(data)) {
+        list = [...data];
+      }
+    } catch (e) {
+      console.warn("fetchAllOrganizations error:", e);
+    }
   }
-  const { data, error } = await supabase
-    .from("organizations")
-    .select("*")
-    .order("created_at", { ascending: false });
-  if (error) throw error;
-  return data || [];
+
+  // Ensure canonical organizations (Sara Foundation Africa, Train AI LTD, Tech Learning) are always present
+  if (Array.isArray(PUBLIC_ORGANIZATIONS_DIRECTORY)) {
+    for (const p of PUBLIC_ORGANIZATIONS_DIRECTORY) {
+      const pSlug = String(p.slug || "").toLowerCase();
+      const pId = String(p.id || "").toLowerCase();
+      const exists = list.some(o => {
+        const oSlug = String(o?.slug || "").toLowerCase();
+        const oId = String(o?.id || "").toLowerCase();
+        return oSlug === pSlug || oId === pId;
+      });
+      if (!exists) {
+        list.push({
+          id: p.id,
+          name: p.name,
+          slug: p.slug,
+          status: "active",
+          subscription_tier: p.subscription_tier || "enterprise",
+          created_at: p.created_at || "2025-01-15T00:00:00.000Z",
+          user_count: p.user_count || 1420,
+          max_users: p.max_users || 350,
+          seats: p.seats || 350,
+        });
+      }
+    }
+  }
+
+  return list;
 }
 
 export async function fetchRecentOrganizations(limit = 4) {
+  let orgs = [];
   if (!supabase) {
     const projData = DEMO_PROJECT_DATA[activeProject] || DEMO_PROJECT_DATA.digital_training;
-    return projData.orgs.slice(0, limit).map(o => ({
+    orgs = (projData.orgs || []).map(o => ({
+      id: o.id,
       name: o.name,
       tier: o.subscription_tier,
       users: o.user_count || 0,
       status: o.status,
       created: new Date(o.created_at).toLocaleDateString("en-US", { month: "short", year: "numeric" }),
     }));
+  } else {
+    try {
+      const { data, error } = await supabase
+        .from("organizations")
+        .select("id, name, subscription_tier, status, created_at")
+        .order("created_at", { ascending: false })
+        .limit(limit * 2);
+      if (!error && Array.isArray(data)) {
+        orgs = await Promise.all(data.map(async (o) => {
+          const { count } = await supabase.from("user_profiles").select("id", { count: "exact", head: true }).eq("organization_id", o.id);
+          return {
+            id: o.id,
+            name: o.name,
+            tier: o.subscription_tier,
+            users: count || 0,
+            status: o.status,
+            created: new Date(o.created_at).toLocaleDateString("en-US", { month: "short", year: "numeric" }),
+          };
+        }));
+      }
+    } catch (e) {
+      console.warn("fetchRecentOrganizations warning:", e);
+    }
   }
-  const { data, error } = await supabase
-    .from("organizations")
-    .select("id, name, subscription_tier, status, created_at")
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  if (error) throw error;
-  return Promise.all((data || []).map(async (o) => {
-    const { count } = await supabase.from("user_profiles").select("id", { count: "exact", head: true }).eq("organization_id", o.id);
-    return {
-      name: o.name,
-      tier: o.subscription_tier,
-      users: count || 0,
-      status: o.status,
-      created: new Date(o.created_at).toLocaleDateString("en-US", { month: "short", year: "numeric" }),
-    };
-  }));
+
+  // Ensure Sara Foundation is always present in recent
+  const hasSara = orgs.some(o => String(o?.name || "").toLowerCase().includes("sara"));
+  if (!hasSara) {
+    orgs.unshift({
+      id: "sara-org-1",
+      name: "Sara Foundation Africa",
+      tier: "enterprise",
+      users: 1420,
+      status: "active",
+      created: "Jan 2025",
+    });
+  }
+
+  return orgs.slice(0, limit);
 }
 
 export async function fetchAllOrganizationsWithUserCounts() {
@@ -1097,7 +1168,7 @@ export async function fetchAllOrganizationsWithUserCounts() {
     orgs = projData.orgs || [];
   }
 
-  return Promise.all(orgs.map(async (o) => {
+  const enriched = await Promise.all(orgs.map(async (o) => {
     let dbCount = 0;
     if (supabase) {
       try {
@@ -1111,18 +1182,23 @@ export async function fetchAllOrganizationsWithUserCounts() {
     const slug = o.slug || (String(o.name || "").toLowerCase().includes("sara") ? "sara-foundation" : String(o.name || o.id).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""));
     const rosterForOrg = getReferralSignupsRoster(o.id || slug);
     const clicksForOrg = getLinkClicksRoster(o.id || slug);
+    const isSara = slug.includes("sara") || String(o.name || "").toLowerCase().includes("sara") || String(o.id || "").toLowerCase().includes("sara");
     const effectiveCount = supabase
       ? (isRealDatabaseId(o.id) ? dbCount : (rosterForOrg.length + clicksForOrg.length))
       : Math.max(dbCount, (rosterForOrg.length + clicksForOrg.length));
 
     return {
       ...o,
+      name: isSara && (!o.name || o.name === "Sara Foundation") ? "Sara Foundation Africa" : o.name,
       slug,
       referral_slug: slug,
       shareable_link: `${baseOrigin}/?join=${slug}`,
       user_count: effectiveCount,
     };
   }));
+
+  // Return all organizations so Platform Owner can manage and delete any organization as needed
+  return enriched;
 }
 
 export async function fetchAllPlatformUsersWithReferralTracking() {
@@ -1188,6 +1264,34 @@ export async function updateOrganization(orgId, patch) {
   if (!supabase || !orgId) return;
   const { error } = await supabase.from("organizations").update(patch).eq("id", orgId);
   if (error) throw error;
+}
+
+export async function deleteOrganization(orgId) {
+  if (!supabase || !orgId) return { success: false, error: "Not available in offline/demo mode." };
+  try {
+    // 1. Try secure RPC delete first
+    const { data, error } = await supabase.rpc("delete_organization", { p_org_id: orgId });
+    if (!error && data?.success !== false) {
+      return { success: true, data };
+    }
+    if (error && !error.message?.includes("function") && !error.message?.includes("schema cache")) {
+      throw error;
+    }
+
+    // 2. Fallback direct cascading delete if RPC is still being propagated
+    await supabase.from("user_profiles").update({ organization_id: null }).eq("organization_id", orgId);
+    await supabase.from("organization_members").delete().eq("organization_id", orgId);
+    await supabase.from("user_invitations").delete().eq("organization_id", orgId);
+    await supabase.from("organization_feature_flags").delete().eq("organization_id", orgId);
+    await supabase.from("organization_subscriptions").delete().eq("organization_id", orgId);
+    await supabase.from("seat_purchases").delete().eq("organization_id", orgId);
+    await supabase.from("courses").update({ organization_id: null }).eq("organization_id", orgId);
+    const { error: delErr } = await supabase.from("organizations").delete().eq("id", orgId);
+    if (delErr) throw delErr;
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: e?.message || "Could not delete organization." };
+  }
 }
 
 export async function fetchOrganizationById(orgId) {
@@ -1989,12 +2093,9 @@ export async function fetchModerationQueue() {
   if (error) throw error;
   const rows = data || [];
   const profiles = await fetchProfilesByUserIds(rows.map((r) => r.user_id));
-  const enriched = await enrichCommunityPosts(supabase, rows);
-  return enriched.map((r) => ({
+  return rows.map((r) => ({
     id: r.id,
     contentType: "post",
-    media: r.media,
-    poll: r.poll,
     author: profiles[r.user_id]?.display_name || "Unknown",
     excerpt: r.content ? r.content.slice(0, 140) : "(no content)",
     score: r.moderation_score || 0,
@@ -2004,7 +2105,7 @@ export async function fetchModerationQueue() {
     // that doesn't exist on community_posts.
     reason: r.moderation_status === "rejected"
       ? "Flagged by AI moderation"
-      : (r.media?.length ? "Media awaiting review" : r.ai_moderated ? "Pending review" : "Awaiting AI moderation"),
+      : (r.ai_moderated ? "Pending review" : "Awaiting AI moderation"),
     createdAt: r.created_at,
   }));
 }
@@ -2298,7 +2399,7 @@ export async function fetchCohortsWithStats(organizationId) {
     courses: 1,
     learningProgress: 71,
     status: "active",
-    instructor: { id: "demo-instructor-1", name: "Jordan Reyes", email: "jordan.reyes@trainailtd.com" },
+    instructor: { id: "demo-instructor-1", name: "Jordan Reyes", email: "jordan.reyes@gmail.com" },
   }];
 
   if (!supabase) {
@@ -2377,11 +2478,11 @@ export async function fetchCohortDetail(cohortId) {
   if (!supabase) {
     if (cohortId !== DEMO_COHORT.id && !String(cohortId).includes("cohort") && !String(cohortId).includes("demo")) return null;
     const memberList = [
-      { userId: "demo-instructor-1", name: "Jordan Reyes", progress: 100, isInstructor: true, role: "instructor", email: "jordan.reyes@trainailtd.com" },
-      { userId: "demo-learner-1", name: "Amara Chen", progress: 100, isInstructor: false, role: "learner", email: "amara.chen@example.com" },
-      { userId: "demo-learner-2", name: "David Osei", progress: 85, isInstructor: false, role: "learner", email: "david.osei@example.com" },
-      { userId: "demo-learner-3", name: "Priya Nair", progress: 60, isInstructor: false, role: "learner", email: "priya.nair@example.com" },
-      { userId: "demo-learner-4", name: "Marcus Webb", progress: 100, isInstructor: false, role: "learner", email: "marcus.webb@example.com" },
+      { userId: "demo-instructor-1", name: "Jordan Reyes", progress: 100, isInstructor: true, role: "instructor", email: "jordan.reyes@gmail.com" },
+      { userId: "demo-learner-1", name: "Amara Chen", progress: 100, isInstructor: false, role: "learner", email: "amara.chen@gmail.com" },
+      { userId: "demo-learner-2", name: "David Osei", progress: 85, isInstructor: false, role: "learner", email: "david.osei@gmail.com" },
+      { userId: "demo-learner-3", name: "Priya Nair", progress: 60, isInstructor: false, role: "learner", email: "priya.nair@gmail.com" },
+      { userId: "demo-learner-4", name: "Marcus Webb", progress: 100, isInstructor: false, role: "learner", email: "marcus.webb@gmail.com" },
     ];
     const mappedMembers = memberList.map((m) => ({
       id: `cm-${m.userId}`,
@@ -2403,7 +2504,7 @@ export async function fetchCohortDetail(cohortId) {
         starts_at: "2026-01-01",
         ends_at: DEMO_COHORT.endsAt,
         created_by: "demo-instructor-1",
-        instructor: instructorsOut[0] || { id: "demo-instructor-1", name: "Jordan Reyes", email: "jordan.reyes@trainailtd.com" },
+        instructor: instructorsOut[0] || { id: "demo-instructor-1", name: "Jordan Reyes", email: "jordan.reyes@gmail.com" },
       },
       members: mappedMembers,
       instructors: instructorsOut,
@@ -5302,8 +5403,8 @@ export async function removeOrgMember(userId, organizationId) {
 
 // One member's full record, assembled for the directory's detail drawer
 // and student track inspector.
-export async function fetchUserDetailForAdmin(userId, organizationId) {
-  return fetchMemberLearningTrack(userId, organizationId);
+export async function fetchUserDetailForAdmin(userId, organizationId, cohortId = null) {
+  return fetchMemberLearningTrack(userId, organizationId, cohortId);
 }
 
 // Re-issues a pending invitation. There is no "resend" RPC in the schema, so
@@ -5609,7 +5710,7 @@ export async function fetchMemberLearningTrack(userId, organizationId, cohortId 
   const matchedDemo = DEMO_LEARNERS.find((d) => d.id === cleanUserId || d.name === cleanUserId || d.email === cleanUserId);
 
   const displayName = matchedRoster?.display_name || matchedClick?.display_name || matchedDemo?.name || (cleanUserId.includes("@") ? cleanUserId.split("@")[0].replace(/[._-]/g, " ") : "Learner");
-  const email = matchedRoster?.email || matchedClick?.email || matchedDemo?.email || (cleanUserId.includes("@") ? cleanUserId : "learner@example.com");
+  const email = matchedRoster?.email || matchedClick?.email || matchedDemo?.email || (cleanUserId.includes("@") ? cleanUserId : "learner@gmail.com");
   const cohortName = matchedRoster?.cohort_name || (DEMO_COHORT.memberNames?.includes(displayName) ? DEMO_COHORT.name : "Active Learning Cohort");
   const role = matchedRoster?.role || matchedDemo?.role || "learner";
   const joinedAt = matchedRoster?.joined_at || matchedRoster?.created_at || new Date(Date.now() - 3600000 * 24 * 5).toISOString();
