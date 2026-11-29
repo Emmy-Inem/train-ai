@@ -352,13 +352,14 @@ async function loadOrgMembers(organizationId) {
         const dirMatch = PUBLIC_ORGANIZATIONS_DIRECTORY?.find(
           (item) =>
             item.id?.toLowerCase() === clean ||
+            (item.legacyId && item.legacyId.toLowerCase() === clean) ||
             item.slug?.toLowerCase() === clean ||
             item.name?.toLowerCase() === clean ||
             (clean.includes("sara") && item.slug === "sara-foundation") ||
             ((clean.includes("digital") || clean.includes("tech")) && item.slug === "tech-learning")
         );
         if (dirMatch) {
-          resolvedOrgUuid = dirMatch.id;
+          resolvedOrgUuid = dirMatch.canonicalOrgId || dirMatch.id;
           resolvedOrgInfo = dirMatch;
         } else {
           resolvedOrgUuid = clean;
@@ -547,6 +548,10 @@ async function loadOrgMembers(organizationId) {
   // 6. Merge students from the persistent referral roster so every student who signed up via link is visible
   for (const rm of rosterMembers) {
     const rId = rm.userId || rm.id || rm.user_id;
+    // Strict multi-tenant isolation guard: never inject another organization's members
+    if (resolvedOrgUuid && rm.organization_id && isRealDatabaseId(rm.organization_id) && isRealDatabaseId(resolvedOrgUuid) && rm.organization_id !== resolvedOrgUuid) {
+      continue;
+    }
     if (rId && !profileMap[rId]) {
       const syn = {
         id: rId,
@@ -585,6 +590,10 @@ async function loadOrgMembers(organizationId) {
     const cId = cm.userId || cm.id || cm.user_id;
     const cEmail = (cm.email || "").toLowerCase().trim();
     if (cEmail && existingEmails.has(cEmail)) continue;
+    // Strict multi-tenant isolation guard: never inject another organization's link visitors
+    if (resolvedOrgUuid && cm.organization_id && isRealDatabaseId(cm.organization_id) && isRealDatabaseId(resolvedOrgUuid) && cm.organization_id !== resolvedOrgUuid) {
+      continue;
+    }
 
     if (cId && !profileMap[cId]) {
       const hasRealEmail = Boolean(cEmail && cEmail.includes("@"));
@@ -1148,7 +1157,16 @@ export async function fetchAllOrganizationsWithUserCounts() {
       ? window.location.origin
       : "https://trainailtd.com";
 
-  let orgs = await fetchAllOrganizations();
+  let orgs;
+  if (supabase) {
+    // Keep real database errors visible to the caller. Showing demo organizations
+    // after an RLS or network failure made the owner directory look valid while
+    // hiding the actual organizations and their member lists.
+    orgs = await fetchAllOrganizations();
+  } else {
+    const projData = DEMO_PROJECT_DATA[activeProject] || DEMO_PROJECT_DATA.digital_training;
+    orgs = projData.orgs || [];
+  }
 
   const enriched = await Promise.all(orgs.map(async (o) => {
     let dbCount = 0;
@@ -1165,8 +1183,9 @@ export async function fetchAllOrganizationsWithUserCounts() {
     const rosterForOrg = getReferralSignupsRoster(o.id || slug);
     const clicksForOrg = getLinkClicksRoster(o.id || slug);
     const isSara = slug.includes("sara") || String(o.name || "").toLowerCase().includes("sara") || String(o.id || "").toLowerCase().includes("sara");
-    const baselineCount = isSara ? 1420 : 0;
-    const effectiveCount = Math.max(dbCount, (o.user_count || 0), (rosterForOrg.length + clicksForOrg.length), baselineCount);
+    const effectiveCount = supabase
+      ? (isRealDatabaseId(o.id) ? dbCount : (rosterForOrg.length + clicksForOrg.length))
+      : Math.max(dbCount, (rosterForOrg.length + clicksForOrg.length));
 
     return {
       ...o,
@@ -1183,7 +1202,51 @@ export async function fetchAllOrganizationsWithUserCounts() {
 }
 
 export async function fetchAllPlatformUsersWithReferralTracking() {
-  return fetchOrgMembers(null);
+  if (!supabase) return fetchOrgMembers("all");
+  try {
+    const [{ data: profiles }, { data: members }, { data: orgs }] = await Promise.all([
+      supabase.from("user_profiles").select("*").order("created_at", { ascending: false }),
+      supabase.from("organization_members").select("*"),
+      supabase.from("organizations").select("id, name, slug"),
+    ]);
+    const orgMap = Object.fromEntries((orgs || []).map((o) => [o.id, o]));
+    const memberMap = new Map();
+    for (const m of (members || [])) {
+      if (m.status === "active" || !memberMap.has(m.user_id)) {
+        memberMap.set(m.user_id, m);
+      }
+    }
+    const baseOrigin = typeof window !== "undefined" && window.location?.origin && window.location.origin.startsWith("http")
+      ? window.location.origin
+      : "https://trainailtd.com";
+
+    return (profiles || []).map((p) => {
+      const om = memberMap.get(p.id);
+      const effectiveOrgId = om?.organization_id || p.organization_id;
+      const org = orgMap[effectiveOrgId];
+      const orgSlug = org?.slug || (effectiveOrgId === "58ebdb4d-8209-4e08-9ab3-8c5eee87b278" ? "sara-foundation" : "workspace");
+      return {
+        id: p.id,
+        user_id: p.id,
+        name: p.display_name || "Learner",
+        display_name: p.display_name || "Learner",
+        email: p.email || null,
+        role: om?.role || p.role || "learner",
+        status: om?.status || "active",
+        organization_id: effectiveOrgId,
+        organization_name: org?.name || "Independent",
+        organization_slug: orgSlug,
+        join_source: om?.join_source || "direct_signup",
+        referral_slug: orgSlug,
+        referral_link: om?.referral_link || `${baseOrigin}/?join=${encodeURIComponent(orgSlug)}`,
+        created_at: p.created_at,
+        joined_at: om?.joined_at || p.created_at,
+      };
+    });
+  } catch (err) {
+    console.warn("fetchAllPlatformUsersWithReferralTracking error:", err);
+    return [];
+  }
 }
 
 export async function createOrganization({ name, slug, createdBy }) {
@@ -3083,7 +3146,7 @@ export async function fetchGJPApplicants(organizationId) {
 export async function fetchEmailCampaigns(senderId) {
   if (!supabase) {
     return [
-      { id: "demo-camp-1", subject: "Welcome to Train AI Platform Q3", recipient_group: "all", sent_count: 1420, open_count: 980, click_count: 420, status: "sent", sent_at: new Date(Date.now() - 86400000).toISOString() },
+      { id: "demo-camp-1", subject: "Welcome to Train AI Platform Q3", recipient_group: "all", sent_count: 120, open_count: 98, click_count: 42, status: "sent", sent_at: new Date(Date.now() - 86400000).toISOString() },
       { id: "demo-camp-2", subject: "New AI Certification Paths Available", recipient_group: "active_users", sent_count: 850, open_count: 610, click_count: 310, status: "sent", sent_at: new Date(Date.now() - 3 * 86400000).toISOString() }
     ];
   }

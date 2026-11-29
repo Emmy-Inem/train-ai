@@ -7,11 +7,11 @@
 export const DEMO_PROJECT_DATA = {
   sara_foundation: {
     orgs: [
-      { id: "sara-org-1", name: "Sara Foundation Africa", slug: "sara-foundation", status: "active", subscription_tier: "enterprise", created_at: "2025-01-15T00:00:00.000Z", user_count: 1420, max_users: 350, seats: 350, purchased_seats: 350 },
-      { id: "sara-org-2", name: "Sara Youth Tech Fellowship", slug: "sara-fellowship", status: "active", subscription_tier: "growth", created_at: "2025-03-10T00:00:00.000Z", user_count: 350 },
-      { id: "sara-org-3", name: "Sara Digital Women Initiative", slug: "sara-women", status: "active", subscription_tier: "growth", created_at: "2025-05-20T00:00:00.000Z", user_count: 280 }
+      { id: "58ebdb4d-8209-4e08-9ab3-8c5eee87b278", name: "Sara Foundation Africa", slug: "sara-foundation", status: "active", subscription_tier: "enterprise", created_at: "2025-01-15T00:00:00.000Z", user_count: 0, max_users: 350, seats: 350, purchased_seats: 350 },
+      { id: "sara-org-2", name: "Sara Youth Tech Fellowship", slug: "sara-fellowship", status: "active", subscription_tier: "growth", created_at: "2025-03-10T00:00:00.000Z", user_count: 0 },
+      { id: "sara-org-3", name: "Sara Digital Women Initiative", slug: "sara-women", status: "active", subscription_tier: "growth", created_at: "2025-05-20T00:00:00.000Z", user_count: 0 }
     ],
-    stats: { organizations: 3, totalUsers: 2050, activeInWeek: 1480, totalCourses: 24, totalEnrollments: 4200, pendingInvitations: 12 },
+    stats: { organizations: 1, totalUsers: 0, activeInWeek: 0, totalCourses: 24, totalEnrollments: 0, pendingInvitations: 0 },
     aiUsage: { total: 4820, last30d: 1840, last7d: 520 },
     websiteStats: { demoRequestsTotal: 84, demoRequestsNew: 14, demoRequestsLast30d: 32, inquiriesTotal: 120, inquiriesNew: 22, inquiriesLast30d: 45 },
     activity: [
@@ -28,11 +28,11 @@ export const DEMO_PROJECT_DATA = {
   },
   train_ai_shared: {
     orgs: [
-      { id: "trainai-hq", name: "Train AI LTD / Ajimi.com (Platform Owner)", slug: "trainai-ltd", status: "active", subscription_tier: "enterprise", created_at: "2024-11-01T00:00:00.000Z", user_count: 3850, max_users: 1000, seats: 1000, free_seats: 1000, purchased_seats: 1000 },
-      { id: "digital-users-org", name: "Digital Users (Individual Signups)", slug: "digital-users", status: "active", subscription_tier: "starter", created_at: "2024-11-01T00:00:00.000Z", user_count: 5120 },
-      { id: "b2b-org-1", name: "Apex Global Learning Academy", slug: "apex-learning", status: "active", subscription_tier: "enterprise", created_at: "2025-01-10T00:00:00.000Z", user_count: 1450 },
-      { id: "b2b-org-2", name: "Nexus AI Corporate Institute", slug: "nexus-corporate", status: "active", subscription_tier: "growth", created_at: "2025-02-18T00:00:00.000Z", user_count: 820 },
-      { id: "b2b-org-3", name: "Horizon Enterprise Workforce", slug: "horizon-workforce", status: "active", subscription_tier: "growth", created_at: "2025-04-05T00:00:00.000Z", user_count: 450 }
+      { id: "c72aae89-e83e-4e9b-a89d-ca71a1fd2152", name: "Train AI LTD / Ajimi.com (Platform Owner)", slug: "trainai-ltd", status: "active", subscription_tier: "enterprise", created_at: "2024-11-01T00:00:00.000Z", user_count: 0, max_users: 1000, seats: 1000, free_seats: 1000, purchased_seats: 1000 },
+      { id: "bd1b4b0c-abdc-4175-87f8-878a3e22fe4b", name: "Digital Users (Individual Signups)", slug: "digital-users", status: "active", subscription_tier: "starter", created_at: "2024-11-01T00:00:00.000Z", user_count: 0 },
+      { id: "b2b-org-1", name: "Apex Global Learning Academy", slug: "apex-learning", status: "active", subscription_tier: "enterprise", created_at: "2025-01-10T00:00:00.000Z", user_count: 0 },
+      { id: "b2b-org-2", name: "Nexus AI Corporate Institute", slug: "nexus-corporate", status: "active", subscription_tier: "growth", created_at: "2025-02-18T00:00:00.000Z", user_count: 0 },
+      { id: "b2b-org-3", name: "Horizon Enterprise Workforce", slug: "horizon-workforce", status: "active", subscription_tier: "growth", created_at: "2025-04-05T00:00:00.000Z", user_count: 0 }
     ],
     stats: { organizations: 5, totalUsers: 11690, activeInWeek: 8420, totalCourses: 48, totalEnrollments: 22800, pendingInvitations: 34 },
     aiUsage: { total: 32450, last30d: 9920, last7d: 3840 },

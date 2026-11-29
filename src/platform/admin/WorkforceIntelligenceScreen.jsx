@@ -55,7 +55,7 @@ export function WorkforceIntelligenceScreen({ orgId, orgSelector, currentUserId 
   const progressOverviewQuery = useSupabaseQuery(async () => fetchOrgLearnerProgressOverview(orgId), [orgId]);
   const learnerProgressList = progressOverviewQuery.data || [];
 
-  const membersQuery = useSupabaseQuery(async () => fetchOrgMembers(orgId || "demo-org-id"), [orgId]);
+  const membersQuery = useSupabaseQuery(async () => (orgId ? fetchOrgMembers(orgId) : []), [orgId]);
   const realLearners = (membersQuery.data || [])
     .filter(m => m.role === "learner" || m.role === "student" || !m.role)
     .map(m => {
@@ -257,7 +257,7 @@ export function WorkforceIntelligenceScreen({ orgId, orgSelector, currentUserId 
         <div className="ta-grid ta-grid-4 anim-stagger">
           <div className="ta-card" style={{ padding: 18 }}>
             <div className="ta-row ta-between">
-              <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-2)" }}>Workforce Readiness</span>
+              <span style={{ fontSize: 13, fontWeight: 500, color: "var(--text-2)" }}>Workforce Readiness</span>
               <Brain size={18} color="#2563EB" />
             </div>
             <div style={{ fontSize: 26, fontWeight: 600, marginTop: 8 }}>
@@ -268,7 +268,7 @@ export function WorkforceIntelligenceScreen({ orgId, orgSelector, currentUserId 
 
           <div className="ta-card" style={{ padding: 18 }}>
             <div className="ta-row ta-between">
-              <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-2)" }}>Avg Course Completion</span>
+              <span style={{ fontSize: 13, fontWeight: 500, color: "var(--text-2)" }}>Avg Course Completion</span>
               <ClipboardCheck size={18} color="#10B981" />
             </div>
             <div style={{ fontSize: 26, fontWeight: 600, marginTop: 8 }}>
@@ -279,7 +279,7 @@ export function WorkforceIntelligenceScreen({ orgId, orgSelector, currentUserId 
 
           <div className="ta-card" style={{ padding: 18 }}>
             <div className="ta-row ta-between">
-              <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-2)" }}>Compliance Rate</span>
+              <span style={{ fontSize: 13, fontWeight: 500, color: "var(--text-2)" }}>Compliance Rate</span>
               <ShieldCheck size={18} color="#F59E0B" />
             </div>
             <div style={{ fontSize: 26, fontWeight: 600, marginTop: 8 }}>
@@ -290,7 +290,7 @@ export function WorkforceIntelligenceScreen({ orgId, orgSelector, currentUserId 
 
           <div className="ta-card" style={{ padding: 18 }}>
             <div className="ta-row ta-between">
-              <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-2)" }}>AI Coach Queries (7d)</span>
+              <span style={{ fontSize: 13, fontWeight: 500, color: "var(--text-2)" }}>AI Coach Queries (7d)</span>
               <Bot size={18} color="#3B82F6" />
             </div>
             <div style={{ fontSize: 26, fontWeight: 600, marginTop: 8 }}>
@@ -319,7 +319,7 @@ export function WorkforceIntelligenceScreen({ orgId, orgSelector, currentUserId 
             </div>
 
             <div className="ta-row ta-gap8" style={{ flexWrap: "wrap" }}>
-              <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text-2)" }}>Inspect Learner:</span>
+              <span style={{ fontSize: 12.5, fontWeight: 500, color: "var(--text-2)" }}>Inspect Learner:</span>
               <select
                 className="ta-input"
                 style={{ minWidth: "min(200px, 100%)", flex: "1 1 auto", padding: "6px 12px", borderRadius: 8 }}
@@ -347,7 +347,7 @@ export function WorkforceIntelligenceScreen({ orgId, orgSelector, currentUserId 
               <div className="ta-title" style={{ fontSize: 16 }}>Career Path Progression</div>
               <div className="ta-sub" style={{ fontSize: 12, marginTop: 2 }}>Real course-enrollment progress against this pathway for {currentLearner.name}</div>
             </div>
-            
+
             <div className="ta-row ta-gap8" style={{ flexWrap: "wrap" }}>
               {learningPaths.map(t => (
                 <button
@@ -387,7 +387,7 @@ export function WorkforceIntelligenceScreen({ orgId, orgSelector, currentUserId 
                 }}
               >
                 <div className="ta-row ta-between">
-                  <span style={{ fontSize: 11, fontWeight: 600, color: isActive ? "#2563EB" : "var(--text-3)", letterSpacing: "0.05em" }}>
+                  <span style={{ fontSize: 11, fontWeight: 500, color: isActive ? "#2563EB" : "var(--text-3)", letterSpacing: "0.05em" }}>
                     STEP 0{idx + 1}
                   </span>
                   <Tag tone={step.status === "completed" ? "success" : isActive ? "primary" : "default"}>
@@ -490,7 +490,7 @@ export function WorkforceIntelligenceScreen({ orgId, orgSelector, currentUserId 
                       <Circle size={18} color="var(--text-3)" style={{ flexShrink: 0 }} />
                     )}
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text)" }}>{c.text}</div>
+                      <div style={{ fontSize: 13, fontWeight: 500, color: "var(--text)" }}>{c.text}</div>
                       <div style={{ fontSize: 11, color: c.done ? "var(--success)" : "var(--text-3)", marginTop: 2 }}>{c.score}</div>
                     </div>
                   </div>
@@ -503,7 +503,7 @@ export function WorkforceIntelligenceScreen({ orgId, orgSelector, currentUserId 
             <div className="ta-card" style={{ padding: 22, 
               background: "var(--surface-2)",
               border: "1px solid var(--border)" }}>
-              <div className="ta-row ta-gap8" style={{ color: "#2563EB", fontWeight: 700, fontSize: 14 }}>
+              <div className="ta-row ta-gap8" style={{ color: "#2563EB", fontWeight: 600, fontSize: 14 }}>
                 <Brain size={18} />
                 <span>Skill Growth Recommendation</span>
               </div>
@@ -529,7 +529,7 @@ export function WorkforceIntelligenceScreen({ orgId, orgSelector, currentUserId 
 
               {assignSuccess && (
                 <div className="ta-card ta-mt12 anim-pop" style={{ background: "rgba(16, 185, 129, 0.1)", borderColor: "#10B981", padding: 10 }}>
-                  <div className="ta-row ta-gap8" style={{ color: "#10B981", fontSize: 12.5, fontWeight: 600 }}>
+                  <div className="ta-row ta-gap8" style={{ color: "#10B981", fontSize: 12.5, fontWeight: 500 }}>
                     <CheckCircle2 size={15} /> Assigned "{activeTrackObj.courses[0]?.title || 'Recommended Module'}" to {currentLearner.name}'s path!
                   </div>
                 </div>
