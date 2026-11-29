@@ -19,6 +19,9 @@ export const PENDING_ORG_JOIN_STORAGE_KEY = "trainai_pending_org_join";
 export const REFERRAL_SIGNUPS_ROSTER_KEY = "trainai_referral_signups_roster_v1";
 export const LINK_CLICKS_ROSTER_KEY = "trainai_link_clicks_v1";
 export const VISITOR_ID_KEY = "trainai_visitor_id";
+export const CANONICAL_SARA_ORG_UUID = "58ebdb4d-8209-4e08-9ab3-8c5eee87b278";
+export const CANONICAL_DIGITAL_TRAINING_UUID = "bd1b4b0c-abdc-4175-87f8-878a3e22fe4b";
+export const CANONICAL_TRAINAI_PLATFORM_UUID = "c72aae89-e83e-4e9b-a89d-ca71a1fd2152";
 
 const _memoryRosterStore = new Map();
 export function getRosterStorage(key) {
@@ -190,7 +193,8 @@ export function getLinkClicksRoster(orgIdOrSlug = null, resolvedOrgInfo = null) 
       setRosterStorage(LINK_CLICKS_ROSTER_KEY, JSON.stringify(list));
     }
 
-    if (!orgIdOrSlug || orgIdOrSlug === "demo-org-id" || orgIdOrSlug === "all" || orgIdOrSlug === "workspace") return list;
+    if (!orgIdOrSlug || orgIdOrSlug === "demo-org-id") return [];
+    if (orgIdOrSlug === "all" || orgIdOrSlug === "workspace") return list;
     const target = String(orgIdOrSlug).trim().toLowerCase();
     const resolvedSlug = (resolvedOrgInfo?.slug || "").toLowerCase();
     const resolvedName = (resolvedOrgInfo?.name || "").toLowerCase();
@@ -200,6 +204,7 @@ export function getLinkClicksRoster(orgIdOrSlug = null, resolvedOrgInfo = null) 
       target.includes("sara") ||
       target === "sara-org-1" ||
       target === "sara-foundation" ||
+      target === (CANONICAL_SARA_ORG_UUID || "").toLowerCase() ||
       resolvedSlug.includes("sara") ||
       resolvedName.includes("sara") ||
       activeProject === SUPABASE_PROJECTS?.SARA_FOUNDATION ||
@@ -453,7 +458,10 @@ export function getReferralSignupsRoster(orgIdOrSlug = null, resolvedOrgInfo = n
       setRosterStorage(REFERRAL_SIGNUPS_ROSTER_KEY, JSON.stringify(list));
     }
 
-    if (!orgIdOrSlug || orgIdOrSlug === "demo-org-id" || orgIdOrSlug === "all" || orgIdOrSlug === "workspace") {
+    if (!orgIdOrSlug || orgIdOrSlug === "demo-org-id") {
+      return [];
+    }
+    if (orgIdOrSlug === "all" || orgIdOrSlug === "workspace") {
       return list;
     }
     const target = String(orgIdOrSlug).trim().toLowerCase();
@@ -464,6 +472,7 @@ export function getReferralSignupsRoster(orgIdOrSlug = null, resolvedOrgInfo = n
       target.includes("sara") ||
       target === "sara-org-1" ||
       target === "sara-foundation" ||
+      target === CANONICAL_SARA_ORG_UUID ||
       resolvedSlug.includes("sara") ||
       resolvedName.includes("sara") ||
       activeProject === SUPABASE_PROJECTS?.SARA_FOUNDATION ||
@@ -479,16 +488,21 @@ export function getReferralSignupsRoster(orgIdOrSlug = null, resolvedOrgInfo = n
       const matchName = (target.length > 3 && mName.includes(target)) || (resolvedName.length > 3 && mName.includes(resolvedName));
 
       const isSaraMatch =
-        isSaraTarget && (mOrgId.includes("sara") || mSlug.includes("sara") || mName.includes("sara"));
+        isSaraTarget && (
+          mOrgId === CANONICAL_SARA_ORG_UUID ||
+          mOrgId === "sara-org-1" ||
+          mOrgId.includes("sara") ||
+          mSlug.includes("sara") ||
+          mName.includes("sara")
+        );
 
       const isTechMatch =
-        (target.includes("tech") || target.includes("digital") || resolvedSlug.includes("tech") || resolvedSlug.includes("digital")) &&
-        (mOrgId.includes("tech") || mSlug.includes("tech") || mName.includes("digital") || m.join_source === "direct_signup");
+        (target.includes("tech") || target.includes("digital") || resolvedSlug.includes("tech") || resolvedSlug.includes("digital") || resolvedId === CANONICAL_DIGITAL_TRAINING_UUID) &&
+        (mOrgId === CANONICAL_DIGITAL_TRAINING_UUID || mOrgId === "digital-users-org" || mOrgId.includes("tech") || mSlug.includes("tech") || mName.includes("digital"));
 
-      // Direct signups and general platform learners are also available to the primary/active organization
-      const isDirectOrUnassigned = !m.organization_id || m.organization_id === "tech-learning" || m.join_source === "direct_signup";
-
-      return matchId || matchSlug || matchName || isSaraMatch || isTechMatch || isDirectOrUnassigned;
+      // STRICT MULTI-TENANT ISOLATION:
+      // Never allow unassigned or direct signups to bleed into unrelated organizations.
+      return matchId || matchSlug || matchName || isSaraMatch || isTechMatch;
     });
   } catch {
     return BASELINE_CONFIRMED_REFERRAL_SIGNUPS;
@@ -640,7 +654,8 @@ const INTERNAL_DEMO_SLUGS = new Set([
 
 export const PUBLIC_ORGANIZATIONS_DIRECTORY = [
   {
-    id: "sara-org-1",
+    id: CANONICAL_SARA_ORG_UUID,
+    legacyId: "sara-org-1",
     name: "Sara Foundation Africa",
     slug: "sara-foundation",
     category: "Foundation & Social Impact",
@@ -652,6 +667,7 @@ export const PUBLIC_ORGANIZATIONS_DIRECTORY = [
   },
   {
     id: "sara-org-2",
+    canonicalOrgId: CANONICAL_SARA_ORG_UUID,
     name: "Sara Youth Tech Fellowship",
     slug: "sara-fellowship",
     category: "Fellowship Programme",
@@ -663,6 +679,7 @@ export const PUBLIC_ORGANIZATIONS_DIRECTORY = [
   },
   {
     id: "sara-org-3",
+    canonicalOrgId: CANONICAL_SARA_ORG_UUID,
     name: "Sara Digital Women Initiative",
     slug: "sara-women",
     category: "Social Impact Initiative",
@@ -673,7 +690,8 @@ export const PUBLIC_ORGANIZATIONS_DIRECTORY = [
     max_users: 350,
   },
   {
-    id: "digital-users-org",
+    id: CANONICAL_DIGITAL_TRAINING_UUID,
+    legacyId: "digital-users-org",
     name: "Digital Training Organization",
     slug: "tech-learning",
     category: "Open Learning Community",
@@ -682,7 +700,8 @@ export const PUBLIC_ORGANIZATIONS_DIRECTORY = [
     defaultPromoCode: "FOUNDATION-FREE",
   },
   {
-    id: "trainai-hq",
+    id: CANONICAL_TRAINAI_PLATFORM_UUID,
+    legacyId: "trainai-hq",
     name: "Train AI Academy",
     slug: "trainai-ltd",
     category: "AI & Workforce Academy",
@@ -823,6 +842,7 @@ export function getOrganizationJoinUrl(orgIdOrSlug) {
   const matched = PUBLIC_ORGANIZATIONS_DIRECTORY.find(
     (item) =>
       item.id.toLowerCase() === lower ||
+      (item.legacyId && item.legacyId.toLowerCase() === lower) ||
       item.slug.toLowerCase() === lower ||
       item.name.toLowerCase() === lower ||
       (lower.includes("sara") && item.slug === "sara-foundation")

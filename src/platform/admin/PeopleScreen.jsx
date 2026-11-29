@@ -261,7 +261,7 @@ export function MemberDetailModal({ member, orgId, cohorts, initialTab = "track"
               const Icon = k.Icon;
               return (
                 <div key={k.label} className="ta-card" style={{ padding: "12px 14px", borderRadius: 10 }}>
-                  <div className="ta-row ta-gap6" style={{ fontSize: 11, color: "var(--text-3)", fontWeight: 600 }}>
+                  <div className="ta-row ta-gap6" style={{ fontSize: 11, color: "var(--text-3)", fontWeight: 500 }}>
                     <Icon size={12} /> {k.label}
                   </div>
                   <div style={{ fontSize: 20, fontWeight: 600, marginTop: 4 }}>{k.value}</div>
@@ -359,7 +359,7 @@ export function MemberDetailModal({ member, orgId, cohorts, initialTab = "track"
                 <div key={e.id} style={{ padding: "9px 12px", background: "var(--surface-2)", borderRadius: 10 }}>
                   <div className="ta-row ta-between" style={{ gap: 10, flexWrap: "wrap" }}>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 600, overflowWrap: "anywhere" }}>{e.title}</div>
+                      <div style={{ fontSize: 13, fontWeight: 500, overflowWrap: "anywhere" }}>{e.title}</div>
                       <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 2 }}>
                         {e.category || "Uncategorised"}
                         {e.enrolledAt ? ` • enrolled ${new Date(e.enrolledAt).toLocaleDateString()}` : ""}
@@ -565,12 +565,12 @@ export function PeopleScreen({ orgId, orgSelector, setScreen, currentUserId }) {
   const [actionsMember, setActionsMember] = useState(null);
   const [invitingBusy, setInvitingBusy] = useState(null);
 
-  const membersQuery = useSupabaseQuery(async () => fetchOrgMembers(orgId || "demo-org-id"), [orgId]);
-  const cohortsQuery = useSupabaseQuery(async () => fetchCohorts(orgId || "demo-org-id"), [orgId]);
-  const instructorsQuery = useSupabaseQuery(async () => fetchOrgInstructorsMonitor(orgId || "demo-org-id"), [orgId], { enabled: tab === "applications" });
+  const membersQuery = useSupabaseQuery(async () => (orgId ? fetchOrgMembers(orgId) : []), [orgId]);
+  const cohortsQuery = useSupabaseQuery(async () => (orgId ? fetchCohorts(orgId) : []), [orgId]);
+  const instructorsQuery = useSupabaseQuery(async () => (orgId ? fetchOrgInstructorsMonitor(orgId) : []), [orgId], { enabled: tab === "applications" });
   const invitationsQuery = useSupabaseQuery(async () => orgId ? fetchPendingInvitations(orgId) : [], [orgId], { enabled: tab === "invites" || inviteOpen });
   const progressQuery = useSupabaseQuery(async () => orgId ? fetchOrgLearnerProgressOverview(orgId) : [], [orgId]);
-  const kpisQuery = useSupabaseQuery(async () => fetchOrgPeopleKpis(orgId || "demo-org-id"), [orgId], { enabled: tab === "all" });
+  const kpisQuery = useSupabaseQuery(async () => (orgId ? fetchOrgPeopleKpis(orgId) : null), [orgId], { enabled: tab === "all" });
   const joinRequestsQuery = useSupabaseQuery(async () => orgId ? fetchPendingOrgJoinRequests(orgId) : [], [orgId], { enabled: tab === "approvals" });
   const seatsQuery = useSupabaseQuery(async () => orgId ? fetchOrgSeatsSummary(orgId) : null, [orgId], { enabled: tab === "invites" || inviteOpen });
   // Instructor applications: mentors rows in this org that aren't active yet.
@@ -767,7 +767,7 @@ export function PeopleScreen({ orgId, orgSelector, setScreen, currentUserId }) {
           onChange={setTab}
           tabs={[
             { k: "all", label: `Users (${members.length})` },
-            { k: "link_users", label: `🔗 Joined via Link (${linkMembers.length})` },
+            { k: "link_users", label: `Joined via Link (${linkMembers.length})` },
             { k: "approvals", label: joinRequestsQuery.data ? `Pending Approvals (${joinRequests.length})` : "Pending Approvals" },
             { k: "progress", label: `Progress${behindCount > 0 ? ` (${behindCount} behind)` : ""}` },
             { k: "mentorapps", label: applicationsQuery.data ? `Instructor Applications (${applications.length})` : "Instructor Applications" },
@@ -902,7 +902,7 @@ export function PeopleScreen({ orgId, orgSelector, setScreen, currentUserId }) {
                   <select className="ta-input" style={{ width: "auto", minWidth: 120, flex: "0 1 150px" }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                     <option value="all">Any status</option>
                     <option value="active">Active</option>
-                    <option value="link_clicked">🔗 Link Clicked / Prospective</option>
+                    <option value="link_clicked">Link Clicked / Prospective</option>
                     <option value="pending">Pending Approval</option>
                     <option value="suspended">Suspended</option>
                   </select>
@@ -914,9 +914,9 @@ export function PeopleScreen({ orgId, orgSelector, setScreen, currentUserId }) {
                     title="Filter by Organization Shareable Invite & Referral Link or Join Method"
                   >
                     <option value="all">All Invite &amp; Referral Sources</option>
-                    <option value="shareable_link">🔗 Shareable Invite &amp; Referral Link</option>
-                    <option value="email_invite">✉️ Direct Email Invitation</option>
-                    <option value="direct">👤 Admin / Direct Provisioned</option>
+                    <option value="shareable_link">Shareable Invite &amp; Referral Link</option>
+                    <option value="email_invite">Direct Email Invitation</option>
+                    <option value="direct">Admin / Direct Provisioned</option>
                   </select>
                   <select
                     className="ta-input"
@@ -946,7 +946,7 @@ export function PeopleScreen({ orgId, orgSelector, setScreen, currentUserId }) {
                       }}
                       title="Start Date (From)"
                     />
-                    <span style={{ fontSize: 11.5, color: "var(--text-3)", fontWeight: 600 }}>to</span>
+                    <span style={{ fontSize: 11.5, color: "var(--text-3)", fontWeight: 500 }}>to</span>
                     <input
                       type="date"
                       className="ta-input"
@@ -1082,7 +1082,7 @@ export function PeopleScreen({ orgId, orgSelector, setScreen, currentUserId }) {
                             <div className="ta-row ta-gap10" style={{ cursor: "pointer", alignItems: "center" }} onClick={() => setDetailMember(m)}>
                               <Avatar initials={m.status === "link_clicked" && (!m.email || !m.email.includes("@")) ? "LV" : initials} size={34} src={m.avatar_url || undefined} />
                               <div style={{ minWidth: 130, flex: 1 }}>
-                                <div style={{ fontWeight: 700, fontSize: 13.5, color: "var(--text)", whiteSpace: "normal", wordBreak: "break-word" }}>
+                                <div style={{ fontWeight: 600, fontSize: 13.5, color: "var(--text)", whiteSpace: "normal", wordBreak: "break-word" }}>
                                   {m.display_name || (m.status === "link_clicked" && (!m.email || !m.email.includes("@")) ? "Prospective Student" : "Member")}
                                 </div>
                                 <div style={{ fontSize: 11, color: "var(--text-3)", whiteSpace: "normal", wordBreak: "break-all", marginTop: 2 }}>
@@ -1121,7 +1121,7 @@ export function PeopleScreen({ orgId, orgSelector, setScreen, currentUserId }) {
                               ) : (
                                 <span style={{
                                   display: "inline-flex", alignItems: "center", gap: 4,
-                                  fontSize: 11, fontWeight: 600, color: "var(--text-2)",
+                                  fontSize: 11, fontWeight: 500, color: "var(--text-2)",
                                   background: "var(--surface-2)", padding: "2px 7px", borderRadius: 5,
                                   width: "fit-content"
                                 }}>
@@ -1136,7 +1136,7 @@ export function PeopleScreen({ orgId, orgSelector, setScreen, currentUserId }) {
                             </div>
                           </td>
                           <td>
-                            <span style={{ fontSize: 12, color: "var(--text-2)", fontWeight: 600 }}>
+                            <span style={{ fontSize: 12, color: "var(--text-2)", fontWeight: 500 }}>
                               {(m.joined_at || m.created_at) ? new Date(m.joined_at || m.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "N/A"}
                             </span>
                           </td>
@@ -1146,18 +1146,18 @@ export function PeopleScreen({ orgId, orgSelector, setScreen, currentUserId }) {
                             </span>
                           </td>
                           <td>
-                            <span style={{ fontWeight: 600, fontSize: 12.5, color: "var(--text-3)" }}>
+                            <span style={{ fontWeight: 500, fontSize: 12.5, color: "var(--text-3)" }}>
                               {attendance != null ? `${attendance}%` : "-"}
                             </span>
                           </td>
                           <td style={{ cursor: "pointer" }} onClick={() => setDetailMember(m)} title="Click to view detailed course breakdown & scores">
                             {m.status === "link_clicked" && (!m.email || !m.email.includes("@")) ? (
-                              <span style={{ fontSize: 11.5, color: "var(--text-3)", fontWeight: 600 }}>Awaiting Signup</span>
+                              <span style={{ fontSize: 11.5, color: "var(--text-3)", fontWeight: 500 }}>Awaiting Signup</span>
                             ) : (
                               <div style={{ width: "100%", maxWidth: 140 }}>
                                 <div className="ta-row ta-between" style={{ fontSize: 11, marginBottom: 4 }}>
                                   <span>Overall Progress</span>
-                                  <span style={{ fontWeight: 700 }}>{progressQuery.loading ? "..." : progressQuery.error ? "Unavailable" : hasProgress ? `${progress}%` : `${m.overallProgress ? Math.round(m.overallProgress) : 0}%`}</span>
+                                  <span style={{ fontWeight: 600 }}>{progressQuery.loading ? "..." : progressQuery.error ? "Unavailable" : hasProgress ? `${progress}%` : `${m.overallProgress ? Math.round(m.overallProgress) : 0}%`}</span>
                                 </div>
                                 <div style={{ width: "100%", height: 6, background: "var(--surface-2)", borderRadius: 4, overflow: "hidden" }}>
                                   <div style={{ width: `${hasProgress ? progress : (m.overallProgress || 0)}%`, height: "100%", background: riskTone === "success" ? "#10B981" : riskTone === "warning" ? "#F59E0B" : "#EF4444", borderRadius: 4 }} />
@@ -1363,7 +1363,7 @@ export function PeopleScreen({ orgId, orgSelector, setScreen, currentUserId }) {
                   <select className="ta-input" style={{ width: "auto", minWidth: 120 }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                     <option value="all">Any Status</option>
                     <option value="active">Active Members</option>
-                    <option value="link_clicked">🔗 Prospective / Link Clicked</option>
+                    <option value="link_clicked">Prospective / Link Clicked</option>
                     <option value="pending">Pending Approval</option>
                   </select>
                 </div>
@@ -1389,7 +1389,7 @@ export function PeopleScreen({ orgId, orgSelector, setScreen, currentUserId }) {
                       <tr>
                         <td colSpan={8} className="ta-empty" style={{ padding: "32px 16px", textAlign: "center" }}>
 
-                          <div style={{ fontWeight: 700, fontSize: 14 }}>No link users found matching criteria</div>
+                          <div style={{ fontWeight: 600, fontSize: 14 }}>No link users found matching criteria</div>
                           <div style={{ fontSize: 12, color: "var(--text-3)", marginTop: 4 }}>
                             Share your link above to invite learners and watch them appear here automatically in real time.
                           </div>
@@ -1407,7 +1407,7 @@ export function PeopleScreen({ orgId, orgSelector, setScreen, currentUserId }) {
                             <div className="ta-row ta-gap10" style={{ cursor: "pointer", alignItems: "center" }} onClick={() => setDetailMember(m)}>
                               <Avatar initials={m.status === "link_clicked" && (!m.email || !m.email.includes("@")) ? "LV" : initials} size={34} src={m.avatar_url || undefined} />
                               <div style={{ minWidth: 130, flex: 1 }}>
-                                <div style={{ fontWeight: 700, fontSize: 13.5, color: "var(--text)" }}>
+                                <div style={{ fontWeight: 600, fontSize: 13.5, color: "var(--text)" }}>
                                   {m.display_name || (m.status === "link_clicked" && (!m.email || !m.email.includes("@")) ? "Prospective Student" : "Member")}
                                 </div>
                                 <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 2 }}>
@@ -1433,7 +1433,7 @@ export function PeopleScreen({ orgId, orgSelector, setScreen, currentUserId }) {
                           </td>
                           <td>
                             {m.status === "link_clicked" && (!m.email || !m.email.includes("@")) ? (
-                              <Tag tone="info">🔗 Link Clicked</Tag>
+                              <Tag tone="info">Link Clicked</Tag>
                             ) : m.status === "pending" ? (
                               <Tag tone="warning">Pending Approval</Tag>
                             ) : m.status === "suspended" ? (
@@ -1543,7 +1543,7 @@ export function PeopleScreen({ orgId, orgSelector, setScreen, currentUserId }) {
                               src={req.avatar_url || undefined}
                             />
                             <div>
-                              <div style={{ fontWeight: 700, fontSize: 13 }}>{req.display_name}</div>
+                              <div style={{ fontWeight: 600, fontSize: 13 }}>{req.display_name}</div>
                               <div style={{ fontSize: 11.5, color: "var(--text-3)" }}>{req.email}</div>
                             </div>
                           </div>
@@ -1699,7 +1699,7 @@ export function PeopleScreen({ orgId, orgSelector, setScreen, currentUserId }) {
                         <div className="ta-row ta-gap10">
                           <Avatar initials={(a.display_name || "A").slice(0, 2).toUpperCase()} size={32} src={a.user_profiles?.avatar_url || undefined} />
                           <div style={{ minWidth: 0 }}>
-                            <div style={{ fontWeight: 700, fontSize: 13, overflowWrap: "anywhere" }}>{a.display_name || "Applicant"}</div>
+                            <div style={{ fontWeight: 600, fontSize: 13, overflowWrap: "anywhere" }}>{a.display_name || "Applicant"}</div>
                             <div style={{ fontSize: 11, color: "var(--text-3)" }}>Awaiting approval</div>
                           </div>
                         </div>
@@ -1780,7 +1780,7 @@ export function PeopleScreen({ orgId, orgSelector, setScreen, currentUserId }) {
                   <tbody>
                     {ORG_RBAC_PERMISSIONS.map((perm) => (
                       <tr key={perm.key}>
-                        <td style={{ fontSize: 12.5, fontWeight: 600, overflowWrap: "anywhere" }}>{perm.label}</td>
+                        <td style={{ fontSize: 12.5, fontWeight: 500, overflowWrap: "anywhere" }}>{perm.label}</td>
                         {ORG_RBAC_ROLES.map((role) => {
                           const allowed = !!permLookup[`${role}:${perm.key}`];
                           return (
@@ -2078,7 +2078,7 @@ export function PeopleScreen({ orgId, orgSelector, setScreen, currentUserId }) {
               </div>
 
               <div className="ta-mt16" style={{ paddingTop: 14, borderTop: "1px solid var(--border)" }}>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>Or Import CSV File</div>
+                <div style={{ fontWeight: 600, fontSize: 13 }}>Or Import CSV File</div>
                 <div style={{ fontSize: 12, color: "var(--text-2)", marginTop: 4 }}>
                   CSV with "email" and optional "role" columns.
                 </div>
@@ -2183,7 +2183,7 @@ export function PeopleScreen({ orgId, orgSelector, setScreen, currentUserId }) {
                     key={action.label}
                     className="ta-row ta-gap10 ta-dropdown-item"
                     style={{
-                      padding: "11px 12px", fontSize: 13, fontWeight: 600, cursor: "pointer",
+                      padding: "11px 12px", fontSize: 13, fontWeight: 500, cursor: "pointer",
                       borderRadius: 10, background: "var(--surface-2)",
                       color: action.danger ? "var(--danger)" : "var(--text)",
                     }}
@@ -2228,13 +2228,13 @@ export function PeopleScreen({ orgId, orgSelector, setScreen, currentUserId }) {
               </div>
               <button className="ta-btn ta-btn-ghost ta-btn-sm" onClick={() => setCertModalUser(null)}><X size={16} /></button>
             </div>
-            
+
             <div style={{ fontSize: 12.5, color: "var(--text-2)" }}>
               Issues a direct, verified credential to this member's official learning transcript.
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 16, alignItems: "start" }}>
-              
+
               {/* Left Column: Form Controls */}
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 <div>

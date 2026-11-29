@@ -37,7 +37,7 @@ export function SeatsScreen({ orgId, orgSelector, setScreen, userEmail, defaultT
   const orgQuery = useSupabaseQuery(async () => (orgId ? fetchOrganizationById(orgId) : null), [orgId]);
   const seatsQuery = useSupabaseQuery(async () => (orgId ? fetchOrgSeatsSummary(orgId) : null), [orgId]);
   const historyQuery = useSupabaseQuery(async () => (orgId ? fetchSeatPurchaseHistory(orgId) : []), [orgId]);
-  const membersQuery = useSupabaseQuery(async () => fetchOrgMembers(orgId || "demo-org-id"), [orgId]);
+  const membersQuery = useSupabaseQuery(async () => (orgId ? fetchOrgMembers(orgId) : []), [orgId]);
   const invitesQuery = useSupabaseQuery(async () => (orgId ? fetchPendingInvitations(orgId) : []), [orgId]);
   const org = orgQuery.data;
   const orgTier = org?.subscription_tier || "growth";
@@ -238,7 +238,7 @@ export function SeatsScreen({ orgId, orgSelector, setScreen, userEmail, defaultT
                   background: "var(--warning, #B45309)",
                   color: "#FFFFFF",
                   fontSize: 11,
-                  fontWeight: 600,
+                  fontWeight: 500,
                   padding: "1px 6px",
                   borderRadius: 10,
                   marginLeft: 4,
@@ -269,7 +269,7 @@ export function SeatsScreen({ orgId, orgSelector, setScreen, userEmail, defaultT
                 const Icon = k.Icon;
                 return (
                   <div key={k.label} className="ta-card" style={{ padding: "14px 18px", borderRadius: 14 }}>
-                    <div className="ta-row ta-gap6" style={{ fontSize: 12, color: "var(--text-3)", fontWeight: 600 }}>
+                    <div className="ta-row ta-gap6" style={{ fontSize: 12, color: "var(--text-3)", fontWeight: 500 }}>
                       <Icon size={13} /> {k.label}
                     </div>
                     <div style={{ fontSize: 24, fontWeight: 600, marginTop: 4, color: k.tone || "var(--text)" }}>
@@ -309,7 +309,7 @@ export function SeatsScreen({ orgId, orgSelector, setScreen, userEmail, defaultT
                       : `This organization's status is "${org?.status || "unknown"}". Seat purchases are only required once a plan goes active; until then the older ${org?.max_users ?? "member"} -user soft cap applies.`}
                   </div>
                   {shortfall > 0 && (
-                    <div style={{ fontSize: 12.5, color: "var(--warning)", marginTop: 6, fontWeight: 600 }}>
+                    <div style={{ fontSize: 12.5, color: "var(--warning)", marginTop: 6, fontWeight: 500 }}>
                       {invites.length} invite{invites.length === 1 ? " is" : "s are"} outstanding but only {seats.available} seat
                       {seats.available === 1 ? " is" : "s are"} free - {shortfall} of them will fail on acceptance unless you buy {shortfall} more.
                     </div>
@@ -347,7 +347,7 @@ export function SeatsScreen({ orgId, orgSelector, setScreen, userEmail, defaultT
                 </button>
                 <input
                   className="ta-input"
-                  style={{ width: 110, textAlign: "center", fontWeight: 700 }}
+                  style={{ width: 110, textAlign: "center", fontWeight: 600 }}
                   type="number" min="1"
                   value={quantity}
                   onChange={(e) => setQuantity(e.target.value === "" ? "" : Math.max(1, Number(e.target.value)))}
@@ -383,7 +383,7 @@ export function SeatsScreen({ orgId, orgSelector, setScreen, userEmail, defaultT
                       }}
                     >
                       <div className="ta-row ta-between" style={{ gap: 8 }}>
-                        <span style={{ fontSize: 13, fontWeight: 700, color: active ? "var(--primary)" : "var(--text)" }}>{p.label}</span>
+                        <span style={{ fontSize: 13, fontWeight: 600, color: active ? "var(--primary)" : "var(--text)" }}>{p.label}</span>
                         <span style={{ fontSize: 12, fontWeight: 500, color: "var(--text-2)" }}>{money(p.symbol, p.unit)}/seat</span>
                       </div>
                       <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 3 }}>{p.hint}</div>
@@ -394,15 +394,15 @@ export function SeatsScreen({ orgId, orgSelector, setScreen, userEmail, defaultT
 
               <div className="ta-row ta-between ta-mt16" style={{ gap: 12, flexWrap: "wrap", padding: "12px 14px", background: "var(--surface-2)", borderRadius: 12 }}>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 11.5, color: "var(--text-3)", fontWeight: 600 }}>Total due now</div>
+                  <div style={{ fontSize: 11.5, color: "var(--text-3)", fontWeight: 500 }}>Total due now</div>
                   <div style={{ fontSize: 22, fontWeight: 600 }}>{money(chosen.symbol, total)}</div>
                   <div style={{ fontSize: 11, color: "var(--text-3)" }}>
                     {Number(quantity) || 0} × {money(chosen.symbol, chosen.unit)} · charged in {chosen.currency}
                   </div>
                 </div>
                 <div style={{ textAlign: "right", minWidth: 0 }}>
-                  <div style={{ fontSize: 11.5, color: "var(--text-3)", fontWeight: 600 }}>After this purchase</div>
-                  <div style={{ fontSize: 15, fontWeight: 700 }}>
+                  <div style={{ fontSize: 11.5, color: "var(--text-3)", fontWeight: 500 }}>After this purchase</div>
+                  <div style={{ fontSize: 15, fontWeight: 600 }}>
                     {seats.available + (Number(quantity) || 0)} seat{seats.available + (Number(quantity) || 0) === 1 ? "" : "s"} available
                   </div>
                 </div>
@@ -452,7 +452,7 @@ export function SeatsScreen({ orgId, orgSelector, setScreen, userEmail, defaultT
                         src={m.avatar_url || undefined}
                       />
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, overflowWrap: "anywhere" }}>{m.display_name || "Member"}</div>
+                        <div style={{ fontSize: 13, fontWeight: 500, overflowWrap: "anywhere" }}>{m.display_name || "Member"}</div>
                         <div style={{ fontSize: 11, color: "var(--text-3)", textTransform: "capitalize" }}>{m.role || "learner"}</div>
                       </div>
                     </div>
@@ -472,7 +472,7 @@ export function SeatsScreen({ orgId, orgSelector, setScreen, userEmail, defaultT
                     <div className="ta-row ta-gap10" style={{ minWidth: 0 }}>
                       <Avatar initials={(i.email || "?").slice(0, 2).toUpperCase()} size={28} />
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, overflowWrap: "anywhere" }}>{i.email}</div>
+                        <div style={{ fontSize: 13, fontWeight: 500, overflowWrap: "anywhere" }}>{i.email}</div>
                         <div style={{ fontSize: 11, color: "var(--text-3)" }}>Invited, not yet accepted</div>
                       </div>
                     </div>
@@ -502,7 +502,7 @@ export function SeatsScreen({ orgId, orgSelector, setScreen, userEmail, defaultT
                     {history.map((h) => (
                       <tr key={h.id}>
                         <td>{h.purchased_at ? new Date(h.purchased_at).toLocaleString() : "N/A"}</td>
-                        <td style={{ fontWeight: 700 }}>+{h.seats_purchased}</td>
+                        <td style={{ fontWeight: 600 }}>+{h.seats_purchased}</td>
                         <td>{h.amount_paid != null ? `${h.currency || ""} ${Number(h.amount_paid).toLocaleString()}`.trim() : "N/A"}</td>
                         <td style={{ fontSize: 11.5, color: "var(--text-3)", overflowWrap: "anywhere" }}>{h.payment_reference || "N/A"}</td>
                       </tr>
@@ -519,7 +519,7 @@ export function SeatsScreen({ orgId, orgSelector, setScreen, userEmail, defaultT
             {/* AI Credits Metrics Summary */}
             <div className="ta-grid ta-grid-4 anim-stagger">
               <div className="ta-card" style={{ padding: "14px 18px", borderRadius: 14 }}>
-                <div className="ta-row ta-gap6" style={{ fontSize: 12, color: "var(--text-3)", fontWeight: 600 }}>
+                <div className="ta-row ta-gap6" style={{ fontSize: 12, color: "var(--text-3)", fontWeight: 500 }}>
                   <Clock size={13} color="var(--warning, #B45309)" /> Pending Review
                 </div>
                 <div style={{ fontSize: 24, fontWeight: 600, marginTop: 4, color: pendingRequests.length > 0 ? "var(--warning, #B45309)" : "var(--text)" }}>
@@ -529,7 +529,7 @@ export function SeatsScreen({ orgId, orgSelector, setScreen, userEmail, defaultT
               </div>
 
               <div className="ta-card" style={{ padding: "14px 18px", borderRadius: 14 }}>
-                <div className="ta-row ta-gap6" style={{ fontSize: 12, color: "var(--text-3)", fontWeight: 600 }}>
+                <div className="ta-row ta-gap6" style={{ fontSize: 12, color: "var(--text-3)", fontWeight: 500 }}>
                   <Check size={13} color="var(--success, #059669)" /> Approved Requests
                 </div>
                 <div style={{ fontSize: 24, fontWeight: 600, marginTop: 4, color: "var(--success, #059669)" }}>
@@ -539,7 +539,7 @@ export function SeatsScreen({ orgId, orgSelector, setScreen, userEmail, defaultT
               </div>
 
               <div className="ta-card" style={{ padding: "14px 18px", borderRadius: 14 }}>
-                <div className="ta-row ta-gap6" style={{ fontSize: 12, color: "var(--text-3)", fontWeight: 600 }}>
+                <div className="ta-row ta-gap6" style={{ fontSize: 12, color: "var(--text-3)", fontWeight: 500 }}>
                   <Zap size={13} color="var(--primary)" /> Total Credits Granted
                 </div>
                 <div style={{ fontSize: 24, fontWeight: 600, marginTop: 4, color: "var(--primary)" }}>
@@ -549,7 +549,7 @@ export function SeatsScreen({ orgId, orgSelector, setScreen, userEmail, defaultT
               </div>
 
               <div className="ta-card" style={{ padding: "14px 18px", borderRadius: 14 }}>
-                <div className="ta-row ta-gap6" style={{ fontSize: 12, color: "var(--text-3)", fontWeight: 600 }}>
+                <div className="ta-row ta-gap6" style={{ fontSize: 12, color: "var(--text-3)", fontWeight: 500 }}>
                   <Layers size={13} color="var(--text-3)" /> Total Requests
                 </div>
                 <div style={{ fontSize: 24, fontWeight: 600, marginTop: 4 }}>
@@ -645,7 +645,7 @@ export function SeatsScreen({ orgId, orgSelector, setScreen, userEmail, defaultT
                               src={req.user?.avatar_url || undefined}
                             />
                             <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: 13.5, fontWeight: 700, color: "var(--text)" }}>
+                              <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--text)" }}>
                                 {req.user?.display_name || "Learner"}
                               </div>
                               <div style={{ fontSize: 11.5, color: "var(--text-3)" }}>
@@ -664,7 +664,7 @@ export function SeatsScreen({ orgId, orgSelector, setScreen, userEmail, defaultT
                                 borderRadius: 8,
                                 background: "rgba(59, 130, 246, 0.12)",
                                 color: "var(--primary)",
-                                fontWeight: 600,
+                                fontWeight: 500,
                                 fontSize: 13,
                               }}
                             >
