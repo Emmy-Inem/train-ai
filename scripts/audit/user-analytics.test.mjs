@@ -1,9 +1,68 @@
 import fs from "node:fs";
+import vm from "node:vm";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { mapLearnerScreenToFeature, LEARNER_FEATURE_CATALOG, formatFeatureLabel } from "../../src/lib/analyticsTracker.js";
+
+test("fetchUserFeatureAnalytics uses RPC, propagates auth errors, and falls back when RPC is undeployed", async () => {
+  const source = fs.readFileSync("src/lib/api/userAnalytics.js", "utf8")
+    .replace(/^import .*$/gm, "")
+    .replace(/export async function /g, "async function ");
+
+  const runWithSupabase = (supabaseMock) => {
+    const context = { supabase: supabaseMock, LEARNER_FEATURE_CATALOG, console };
+    vm.createContext(context);
+    vm.runInContext(source + "; globalThis.fetchUserFeatureAnalytics = fetchUserFeatureAnalytics;", context);
+    return context.fetchUserFeatureAnalytics;
+  };
+
+  // 1. Auth errors must propagate (never mask 42501 / permission denied)
+  const fetchDenied = runWithSupabase({
+    rpc: async () => ({ data: null, error: { code: "42501", message: "Not authorized" } }),
+  });
+  await assert.rejects(fetchDenied("org-1", 30), /Not authorized/);
+
+  // 2. Missing RPC (PGRST202) triggers direct-table fallback cleanly
+  const makeTableQuery = (rows) => {
+    const q = {
+      select: () => q,
+      eq: () => q,
+      in: () => q,
+      gte: () => q,
+      order: () => q,
+      limit: () => q,
+      then: (res) => Promise.resolve({ data: rows, error: null }).then(res),
+    };
+    return q;
+  };
+  const fetchFallback = runWithSupabase({
+    rpc: async (name) => {
+      if (name === "get_user_feature_analytics") {
+        return { data: null, error: { code: "PGRST202", message: "Could not find the function public.get_user_feature_analytics in the schema cache" } };
+      }
+      return { data: [{ user_id: "u1", email: "u1@gmail.com", member_status: "active" }], error: null };
+    },
+    from: (table) => {
+      if (table === "organization_members") return makeTableQuery([{ user_id: "u1", status: "active" }, { user_id: "u2", status: "active" }]);
+      if (table === "user_profiles") {
+        return makeTableQuery([
+          { id: "u1", display_name: "Alice", role: "learner", last_active_at: new Date().toISOString() },
+          { id: "u2", display_name: "Bob", role: "learner", last_active_at: null },
+        ]);
+      }
+      if (table === "ai_usage_events") return makeTableQuery([{ user_id: "u1", feature: "ai_coach", created_at: new Date().toISOString() }]);
+      return makeTableQuery([]);
+    },
+  });
+  const fbRes = await fetchFallback("org-1", 30);
+  assert.equal(fbRes.source, "fallback");
+  assert.equal(fbRes.summary.totalLearners, 2);
+  assert.equal(fbRes.summary.dormantUsers, 1);
+  assert.equal(fbRes.features.find((f) => f.key === "ai_coach").uniqueUsers, 1);
+  assert.equal(fbRes.features.find((f) => f.key === "study_groups").status, "unused");
+});
 
 test("mapLearnerScreenToFeature maps every learner screen to canonical feature keys", () => {
   assert.equal(mapLearnerScreenToFeature("courses"), "courses_catalog");

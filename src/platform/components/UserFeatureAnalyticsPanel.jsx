@@ -211,6 +211,14 @@ export function UserFeatureAnalyticsPanel({
         </div>
       )}
 
+      {!analyticsQuery.loading && !analyticsQuery.error && payload?.source === "fallback" && (
+        <div className="ta-card" style={{ padding: "10px 14px", borderColor: "var(--warning)", background: "var(--surface-2)" }}>
+          <div style={{ fontSize: 12, color: "var(--text-2)" }}>
+            <strong>Partial telemetry mode:</strong> Showing admin-accessible database tables. Run the latest SQL migration (<code>202612230001_user_analytics_and_feature_usage.sql</code>) on Supabase to enable full server-side RPC aggregation across <code>user_analytics</code> and private learner activity tables.
+          </div>
+        </div>
+      )}
+
       {/* 4 KPI Summary Cards */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 210px), 1fr))", gap: 14 }}>
         <div className="ta-card" style={{ padding: "16px 18px", background: "var(--surface)" }}>
