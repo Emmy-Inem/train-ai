@@ -1,41 +1,41 @@
 {
-  "modules": 166,
+  "modules": 188,
   "screens": [
     {
       "file": "src/learner/screens/AchievementsScreen.jsx",
       "name": "AchievementsScreen",
       "status": "PASS",
-      "renderedBytes": 13642
+      "renderedBytes": 13032
     },
     {
       "file": "src/learner/screens/AIQuizScreen.jsx",
       "name": "AIQuizScreen",
       "status": "PASS",
-      "renderedBytes": 11159
+      "renderedBytes": 11179
     },
     {
       "file": "src/learner/screens/CapCohort3Screen.jsx",
       "name": "CapCohort3Screen",
       "status": "PASS",
-      "renderedBytes": 8089
+      "renderedBytes": 1773
     },
     {
       "file": "src/learner/screens/CohortScreen.jsx",
       "name": "CohortScreen",
       "status": "PASS",
-      "renderedBytes": 602
+      "renderedBytes": 638
     },
     {
       "file": "src/learner/screens/CommunityFeedScreen.jsx",
       "name": "CommunityFeedScreen",
       "status": "PASS",
-      "renderedBytes": 8496
+      "renderedBytes": 3390
     },
     {
       "file": "src/learner/screens/CommunityScreen.jsx",
       "name": "CommunityScreen",
       "status": "PASS",
-      "renderedBytes": 17261
+      "renderedBytes": 14831
     },
     {
       "file": "src/learner/screens/CourseDetailScreen.jsx",
@@ -47,25 +47,31 @@
       "file": "src/learner/screens/CoursesScreen.jsx",
       "name": "CoursesScreen",
       "status": "PASS",
-      "renderedBytes": 817
+      "renderedBytes": 2339
     },
     {
       "file": "src/learner/screens/CreditsCheckoutScreen.jsx",
       "name": "CreditsCheckoutScreen",
       "status": "PASS",
-      "renderedBytes": 19601
+      "renderedBytes": 19696
     },
     {
       "file": "src/learner/screens/HomeScreen.jsx",
       "name": "HomeScreen",
       "status": "PASS",
-      "renderedBytes": 13209
+      "renderedBytes": 13483
     },
     {
       "file": "src/learner/screens/LeaderboardScreen.jsx",
       "name": "LeaderboardScreen",
       "status": "PASS",
-      "renderedBytes": 8562
+      "renderedBytes": 7220
+    },
+    {
+      "file": "src/learner/screens/LearningPathsScreen.jsx",
+      "name": "LearningPathsScreen",
+      "status": "PASS",
+      "renderedBytes": 2455
     },
     {
       "file": "src/learner/screens/LessonScreen.jsx",
@@ -83,19 +89,19 @@
       "file": "src/learner/screens/MessagesScreen.jsx",
       "name": "MessagesScreen",
       "status": "PASS",
-      "renderedBytes": 4005
+      "renderedBytes": 4033
     },
     {
       "file": "src/learner/screens/MyProgressScreen.jsx",
       "name": "MyProgressScreen",
       "status": "PASS",
-      "renderedBytes": 9250
+      "renderedBytes": 10028
     },
     {
       "file": "src/learner/screens/NotificationsScreen.jsx",
       "name": "NotificationsScreen",
       "status": "PASS",
-      "renderedBytes": 4172
+      "renderedBytes": 4200
     },
     {
       "file": "src/learner/screens/PaymentCallbackScreen.jsx",
@@ -107,7 +113,7 @@
       "file": "src/learner/screens/ProfileScreen.jsx",
       "name": "ProfileScreen",
       "status": "PASS",
-      "renderedBytes": 15794
+      "renderedBytes": 15518
     },
     {
       "file": "src/learner/screens/StudyGroupScreen.jsx",
@@ -119,19 +125,19 @@
       "file": "src/pages/auth/AcceptInvitationScreen.jsx",
       "name": "AcceptInvitationScreen",
       "status": "PASS",
-      "renderedBytes": 2031
+      "renderedBytes": 2019
     },
     {
       "file": "src/pages/auth/AuthPage.jsx",
       "name": "AuthPage",
       "status": "PASS",
-      "renderedBytes": 6672
+      "renderedBytes": 6660
     },
     {
       "file": "src/pages/auth/MfaChallengeScreen.jsx",
       "name": "MfaChallengeScreen",
       "status": "PASS",
-      "renderedBytes": 2905
+      "renderedBytes": 2893
     },
     {
       "file": "src/pages/auth/MfaSetupScreen.jsx",
@@ -143,67 +149,73 @@
       "file": "src/pages/onboarding/OnboardingPage.jsx",
       "name": "OnboardingPage",
       "status": "PASS",
-      "renderedBytes": 5873
+      "renderedBytes": 5861
     },
     {
       "file": "src/pages/PlatformOwnerLoginScreen.jsx",
       "name": "PlatformOwnerLoginScreen",
       "status": "PASS",
-      "renderedBytes": 3701
+      "renderedBytes": 3705
     },
     {
       "file": "src/pages/public/AppointmentBookingPage.jsx",
       "name": "AppointmentBookingPage",
       "status": "PASS",
-      "renderedBytes": 23977
+      "renderedBytes": 23978
     },
     {
       "file": "src/pages/public/CertificateVerificationPage.jsx",
       "name": "CertificateVerificationPage",
       "status": "PASS",
-      "renderedBytes": 2408
+      "renderedBytes": 2396
     },
     {
       "file": "src/pages/public/LandingPage.jsx",
       "name": "LandingPage",
       "status": "PASS",
-      "renderedBytes": 55649
+      "renderedBytes": 56855
     },
     {
       "file": "src/pages/public/MarketplacePage.jsx",
       "name": "MarketplacePage",
       "status": "PASS",
-      "renderedBytes": 5955
+      "renderedBytes": 7692
     },
     {
       "file": "src/pages/public/PlatformScreensTour.jsx",
       "name": "PlatformScreensTour",
       "status": "PASS",
-      "renderedBytes": 10361
+      "renderedBytes": 10358
+    },
+    {
+      "file": "src/pages/public/PublicInfoPage.jsx",
+      "name": "PublicInfoPage",
+      "status": "PASS",
+      "renderedBytes": 5233
     },
     {
       "file": "src/platform/admin/AdminAnalyticsScreen.jsx",
       "name": "AdminAnalyticsScreen",
       "status": "PASS",
-      "renderedBytes": 10728
+      "renderedBytes": 25025
     },
     {
       "file": "src/platform/admin/AdminDashboardScreen.jsx",
       "name": "AdminDashboardScreen",
       "status": "PASS",
-      "renderedBytes": 24439
+      "renderedBytes": 29289
     },
     {
       "file": "src/platform/admin/AdminStudyGroupsScreen.jsx",
       "name": "AdminStudyGroupsScreen",
       "status": "PASS",
-      "renderedBytes": 6938
+      "renderedBytes": 7012
     },
     {
       "file": "src/platform/admin/AssessmentsScreen.jsx",
       "name": "AssessmentsScreen",
       "status": "PASS",
-      "renderedBytes": 2896
+      "renderedBytes": 4719
     },
     {
       "file": "src/platform/admin/CohortDetailScreen.jsx",
@@ -215,223 +227,229 @@
       "file": "src/platform/admin/CohortsScreen.jsx",
       "name": "CohortsScreen",
       "status": "PASS",
-      "renderedBytes": 6054
+      "renderedBytes": 9610
     },
     {
       "file": "src/platform/admin/ComplianceScreen.jsx",
       "name": "ComplianceScreen",
       "status": "PASS",
-      "renderedBytes": 8351
+      "renderedBytes": 11919
     },
     {
       "file": "src/platform/admin/ContentScreen.jsx",
       "name": "ContentScreen",
       "status": "PASS",
-      "renderedBytes": 3833
+      "renderedBytes": 5667
     },
     {
       "file": "src/platform/admin/EmailCenterScreen.jsx",
       "name": "EmailCenterScreen",
       "status": "PASS",
-      "renderedBytes": 12207
+      "renderedBytes": 11551
     },
     {
       "file": "src/platform/admin/ForumsScreen.jsx",
       "name": "ForumsScreen",
       "status": "PASS",
-      "renderedBytes": 3155
+      "renderedBytes": 4987
     },
     {
       "file": "src/platform/admin/GJPScreen.jsx",
       "name": "GJPScreen",
       "status": "PASS",
-      "renderedBytes": 3589
+      "renderedBytes": 5419
     },
     {
       "file": "src/platform/admin/IntegrationsScreen.jsx",
       "name": "IntegrationsScreen",
       "status": "PASS",
-      "renderedBytes": 4354
+      "renderedBytes": 7577
     },
     {
       "file": "src/platform/admin/LearningPathsScreen.jsx",
       "name": "LearningPathsScreen",
       "status": "PASS",
-      "renderedBytes": 3917
+      "renderedBytes": 5747
     },
     {
       "file": "src/platform/admin/ModerationScreen.jsx",
       "name": "ModerationScreen",
       "status": "PASS",
-      "renderedBytes": 6503
+      "renderedBytes": 7936
     },
     {
       "file": "src/platform/admin/OrgRoleAccessScreen.jsx",
       "name": "OrgRoleAccessScreen",
       "status": "PASS",
-      "renderedBytes": 6949
+      "renderedBytes": 7805
     },
     {
       "file": "src/platform/admin/PayoutsScreen.jsx",
       "name": "PayoutsScreen",
       "status": "PASS",
-      "renderedBytes": 6408
+      "renderedBytes": 8239
     },
     {
       "file": "src/platform/admin/PeopleScreen.jsx",
       "name": "PeopleScreen",
       "status": "PASS",
-      "renderedBytes": 16456
+      "renderedBytes": 18271
     },
     {
       "file": "src/platform/admin/SeatsScreen.jsx",
       "name": "SeatsScreen",
       "status": "PASS",
-      "renderedBytes": 16158
+      "renderedBytes": 18169
     },
     {
       "file": "src/platform/admin/SettingsHubScreen.jsx",
       "name": "SettingsHubScreen",
       "status": "PASS",
-      "renderedBytes": 3873
+      "renderedBytes": 5710
     },
     {
       "file": "src/platform/admin/WorkforceIntelligenceScreen.jsx",
       "name": "WorkforceIntelligenceScreen",
       "status": "PASS",
-      "renderedBytes": 6024
+      "renderedBytes": 6162
     },
     {
       "file": "src/platform/hr/HrDashboardScreen.jsx",
       "name": "HrDashboardScreen",
       "status": "PASS",
-      "renderedBytes": 8767
+      "renderedBytes": 10598
     },
     {
       "file": "src/platform/manager/ManagerDashboardScreen.jsx",
       "name": "ManagerDashboardScreen",
       "status": "PASS",
-      "renderedBytes": 12519
+      "renderedBytes": 22411
     },
     {
       "file": "src/platform/mentor/AdministrativeScreen.jsx",
       "name": "AdministrativeScreen",
       "status": "PASS",
-      "renderedBytes": 8994
+      "renderedBytes": 9160
     },
     {
       "file": "src/platform/mentor/DiscussionsScreen.jsx",
       "name": "DiscussionsScreen",
       "status": "PASS",
-      "renderedBytes": 5645
+      "renderedBytes": 7480
     },
     {
       "file": "src/platform/mentor/InstructorCohortsScreen.jsx",
       "name": "InstructorCohortsScreen",
       "status": "PASS",
-      "renderedBytes": 2826
+      "renderedBytes": 4658
     },
     {
       "file": "src/platform/mentor/MenteesScreen.jsx",
       "name": "MenteesScreen",
       "status": "PASS",
-      "renderedBytes": 6288
+      "renderedBytes": 8121
     },
     {
       "file": "src/platform/mentor/MentorAnalyticsScreen.jsx",
       "name": "MentorAnalyticsScreen",
       "status": "PASS",
-      "renderedBytes": 18610
+      "renderedBytes": 18684
     },
     {
       "file": "src/platform/mentor/MentorDashboardScreen.jsx",
       "name": "MentorDashboardScreen",
       "status": "PASS",
-      "renderedBytes": 13374
+      "renderedBytes": 18367
     },
     {
       "file": "src/platform/mentor/MentorMessagesScreen.jsx",
       "name": "MentorMessagesScreen",
       "status": "PASS",
-      "renderedBytes": 4881
+      "renderedBytes": 6710
     },
     {
       "file": "src/platform/mentor/MentorScheduleScreen.jsx",
       "name": "MentorScheduleScreen",
       "status": "PASS",
-      "renderedBytes": 8195
+      "renderedBytes": 10100
     },
     {
       "file": "src/platform/mentor/MentorSettingsScreen.jsx",
       "name": "MentorSettingsScreen",
       "status": "PASS",
-      "renderedBytes": 11859
+      "renderedBytes": 15391
     },
     {
       "file": "src/platform/mentor/MentorStudyGroupsScreen.jsx",
       "name": "MentorStudyGroupsScreen",
       "status": "PASS",
-      "renderedBytes": 4932
+      "renderedBytes": 6771
     },
     {
       "file": "src/platform/OrgPaymentCallbackScreen.jsx",
       "name": "OrgPaymentCallbackScreen",
       "status": "PASS",
-      "renderedBytes": 33902
+      "renderedBytes": 34913
     },
     {
       "file": "src/platform/superadmin/AccessControlScreen.jsx",
       "name": "AccessControlScreen",
       "status": "PASS",
-      "renderedBytes": 6848
+      "renderedBytes": 12188
     },
     {
       "file": "src/platform/superadmin/BrandingScreen.jsx",
       "name": "BrandingScreen",
       "status": "PASS",
-      "renderedBytes": 10843
+      "renderedBytes": 12363
     },
     {
       "file": "src/platform/superadmin/DemoRequestsScreen.jsx",
       "name": "DemoRequestsScreen",
       "status": "PASS",
-      "renderedBytes": 12642
+      "renderedBytes": 12716
     },
     {
       "file": "src/platform/superadmin/EmailsScreen.jsx",
       "name": "EmailsScreen",
       "status": "PASS",
-      "renderedBytes": 7161
+      "renderedBytes": 8646
     },
     {
       "file": "src/platform/superadmin/OrganizationsScreen.jsx",
       "name": "OrganizationsScreen",
       "status": "PASS",
-      "renderedBytes": 8434
+      "renderedBytes": 10263
     },
     {
       "file": "src/platform/superadmin/OverviewScreen.jsx",
       "name": "OverviewScreen",
       "status": "PASS",
-      "renderedBytes": 26470
+      "renderedBytes": 33049
     },
     {
       "file": "src/platform/superadmin/PlatformSettingsScreen.jsx",
       "name": "PlatformSettingsScreen",
       "status": "PASS",
-      "renderedBytes": 3233
+      "renderedBytes": 5006
     },
     {
       "file": "src/platform/superadmin/SupportQueueScreen.jsx",
       "name": "SupportQueueScreen",
       "status": "PASS",
-      "renderedBytes": 3443
+      "renderedBytes": 7016
     },
     {
       "file": "src/platform/superadmin/TracksScreen.jsx",
       "name": "TracksScreen",
       "status": "PASS",
-      "renderedBytes": 2839
+      "renderedBytes": 4670
+    },
+    {
+      "file": "src/platform/superadmin/UserAnalyticsScreen.jsx",
+      "name": "UserAnalyticsScreen",
+      "status": "PASS",
+      "renderedBytes": 18408
     }
   ],
   "syntax": [
@@ -453,6 +471,10 @@
     },
     {
       "file": "src/components/common/AccessibilityPanel.jsx",
+      "status": "PASS"
+    },
+    {
+      "file": "src/components/common/AccessRecoveryScreen.jsx",
       "status": "PASS"
     },
     {
@@ -480,11 +502,27 @@
       "status": "PASS"
     },
     {
+      "file": "src/components/common/PageLoadingBoundary.jsx",
+      "status": "PASS"
+    },
+    {
+      "file": "src/components/common/PageLoadingContext.js",
+      "status": "PASS"
+    },
+    {
       "file": "src/components/common/PortalModal.jsx",
       "status": "PASS"
     },
     {
+      "file": "src/components/common/RetainedWorkspace.jsx",
+      "status": "PASS"
+    },
+    {
       "file": "src/components/common/ScrollableContent.jsx",
+      "status": "PASS"
+    },
+    {
+      "file": "src/components/common/SeoHead.jsx",
       "status": "PASS"
     },
     {
@@ -537,6 +575,10 @@
     },
     {
       "file": "src/learner/components/LearnerUI.jsx",
+      "status": "PASS"
+    },
+    {
+      "file": "src/learner/components/LearningGoalPreference.jsx",
       "status": "PASS"
     },
     {
@@ -620,6 +662,10 @@
       "status": "PASS"
     },
     {
+      "file": "src/learner/screens/LearningPathsScreen.jsx",
+      "status": "PASS"
+    },
+    {
       "file": "src/learner/screens/LessonScreen.jsx",
       "status": "PASS"
     },
@@ -660,6 +706,10 @@
       "status": "PASS"
     },
     {
+      "file": "src/lib/analyticsTracker.js",
+      "status": "PASS"
+    },
+    {
       "file": "src/lib/api/accessCodes.js",
       "status": "PASS"
     },
@@ -685,10 +735,6 @@
     },
     {
       "file": "src/lib/api/dataReferences.js",
-      "status": "PASS"
-    },
-    {
-      "file": "src/lib/api/demoData.js",
       "status": "PASS"
     },
     {
@@ -760,11 +806,23 @@
       "status": "PASS"
     },
     {
+      "file": "src/lib/api/userAnalytics.js",
+      "status": "PASS"
+    },
+    {
       "file": "src/lib/api/waitlist.js",
       "status": "PASS"
     },
     {
+      "file": "src/lib/api/youtubeDiscovery.js",
+      "status": "PASS"
+    },
+    {
       "file": "src/lib/authRateLimiter.js",
+      "status": "PASS"
+    },
+    {
+      "file": "src/lib/cohortSessionDraft.js",
       "status": "PASS"
     },
     {
@@ -773,6 +831,10 @@
     },
     {
       "file": "src/lib/demoMode.js",
+      "status": "PASS"
+    },
+    {
+      "file": "src/lib/lessonPersistence.js",
       "status": "PASS"
     },
     {
@@ -785,6 +847,18 @@
     },
     {
       "file": "src/lib/onesignal.js",
+      "status": "PASS"
+    },
+    {
+      "file": "src/lib/organizationDeletion.js",
+      "status": "PASS"
+    },
+    {
+      "file": "src/lib/passwordRecovery.js",
+      "status": "PASS"
+    },
+    {
+      "file": "src/lib/pendingReads.js",
       "status": "PASS"
     },
     {
@@ -825,6 +899,14 @@
     },
     {
       "file": "src/lib/useSupabaseQuery.js",
+      "status": "PASS"
+    },
+    {
+      "file": "src/lib/videoSource.js",
+      "status": "PASS"
+    },
+    {
+      "file": "src/lib/workspaceAccess.js",
       "status": "PASS"
     },
     {
@@ -873,6 +955,10 @@
     },
     {
       "file": "src/pages/public/PlatformScreensTour.jsx",
+      "status": "PASS"
+    },
+    {
+      "file": "src/pages/public/PublicInfoPage.jsx",
       "status": "PASS"
     },
     {
@@ -960,7 +1046,15 @@
       "status": "PASS"
     },
     {
+      "file": "src/platform/admin/YouTubeCourseDiscovery.jsx",
+      "status": "PASS"
+    },
+    {
       "file": "src/platform/components/AnalysisNotesCard.jsx",
+      "status": "PASS"
+    },
+    {
+      "file": "src/platform/components/CohortSessionsPanel.jsx",
       "status": "PASS"
     },
     {
@@ -972,7 +1066,15 @@
       "status": "PASS"
     },
     {
+      "file": "src/platform/components/OrganizationReferralCard.jsx",
+      "status": "PASS"
+    },
+    {
       "file": "src/platform/components/PlatformUI.jsx",
+      "status": "PASS"
+    },
+    {
+      "file": "src/platform/components/UserFeatureAnalyticsPanel.jsx",
       "status": "PASS"
     },
     {
@@ -1073,6 +1175,10 @@
     },
     {
       "file": "src/platform/superadmin/TracksScreen.jsx",
+      "status": "PASS"
+    },
+    {
+      "file": "src/platform/superadmin/UserAnalyticsScreen.jsx",
       "status": "PASS"
     },
     {

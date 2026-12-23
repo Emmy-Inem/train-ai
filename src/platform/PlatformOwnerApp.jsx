@@ -34,6 +34,7 @@ const EmailsScreen = lazyScreen(() => import("./superadmin/EmailsScreen.jsx"), "
 const AccessControlScreen = lazyScreen(() => import("./superadmin/AccessControlScreen.jsx"), "AccessControlScreen");
 const SupportQueueScreen = lazyScreen(() => import("./superadmin/SupportQueueScreen.jsx"), "SupportQueueScreen");
 const DemoRequestsScreen = lazyScreen(() => import("./superadmin/DemoRequestsScreen.jsx"), "DemoRequestsScreen");
+const UserAnalyticsScreen = lazyScreen(() => import("./superadmin/UserAnalyticsScreen.jsx"), "UserAnalyticsScreen");
 
 export default function PlatformOwnerApp({
   session,
@@ -165,6 +166,7 @@ export default function PlatformOwnerApp({
                 <PageLoadingBoundary key={`${screen}:${selectedOrgId || "all"}`} screen={screen} waitForQueries={false} loading={profileQuery.loading || allOrgsQuery.loading} onOpenMenu={() => setMobileOpen(true)}>
                 {!profileQuery.loading && !allOrgsQuery.loading && <>
                 {screen === "overview" && <OverviewScreen orgSelector={orgSelector} onNavigate={(scr) => setScreen(scr)} />}
+                {screen === "analytics" && <UserAnalyticsScreen orgSelector={orgSelector} onNavigate={(scr) => setScreen(scr)} />}
                 {screen === "demos" && <DemoRequestsScreen orgSelector={orgSelector} />}
                 {screen === "orgs" && (
                   <OrganizationsScreen

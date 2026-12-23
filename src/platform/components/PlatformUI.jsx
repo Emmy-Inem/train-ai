@@ -904,6 +904,7 @@ const MENTOR_NAV = [
 
 export const SUPERADMIN_NAV = [
   { key: "overview", label: "Overview", icon: LayoutDashboard },
+  { key: "analytics", label: "User Analytics", icon: BarChart3 },
   { key: "demos", label: "Demo Requests", icon: CalendarCheck },
   { key: "orgs", label: "Organizations", icon: Building2 },
   { key: "onboarding", label: "Org Onboarding", icon: Rocket },

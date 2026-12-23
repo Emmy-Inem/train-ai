@@ -1,4 +1,5 @@
 import { supabase } from "../supabaseClient.js";
+import { trackUserActivity } from "../analyticsTracker.js";
 
 // Retention/growth "nudge" data helpers.
 //
@@ -70,6 +71,7 @@ export async function claimDailyLoginReward(userId) {
   if (!supabase || !userId) return null;
   const { data, error } = await supabase.rpc("claim_my_daily_login_reward");
   if (error) throw new Error("Could not claim today's reward. Please retry.");
+  trackUserActivity("daily_reward_claim", { feature: "daily_rewards" }, { force: true });
   return data;
 }
 

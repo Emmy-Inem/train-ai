@@ -1,6 +1,7 @@
-import React, { useContext } from "react";
+import React, { useContext, useState } from "react";
 import { TopBar, ProgressBar, Tag, exportRowsAsCsv, ToastContext } from "../components/PlatformUI.jsx";
-import { Download, Bot, TrendingUp, Lock } from "lucide-react";
+import { UserFeatureAnalyticsPanel } from "../components/UserFeatureAnalyticsPanel.jsx";
+import { Download, Bot, Lock } from "lucide-react";
 import { useSupabaseQuery } from "../../lib/useSupabaseQuery.js";
 import {
   fetchOrgDashboardStats,
@@ -18,6 +19,7 @@ import { fetchOrgFeatures } from "../../lib/api/organizations.js";
 
 export function AdminAnalyticsScreen({ orgId, orgSelector, setScreen, isPlatformOwner }) {
   const showToast = useContext(ToastContext);
+  const [activeView, setActiveView] = useState("all"); // all | features | courses
   const statsQuery = useSupabaseQuery(async () => orgId ? fetchOrgDashboardStats(orgId) : null, [orgId]);
   const trendQuery = useSupabaseQuery(async () => orgId ? fetchEnrollmentTrend(orgId, 6) : [], [orgId]);
   const topCoursesQuery = useSupabaseQuery(async () => orgId ? fetchTopCourses(orgId) : [], [orgId]);
@@ -75,14 +77,31 @@ export function AdminAnalyticsScreen({ orgId, orgSelector, setScreen, isPlatform
           <div className="tai-glow-amber" />
           <div className="ta-hero-inner">
             <div className="ta-hero-text">
-              <h1 className="ta-hero-title">Institutional Analytics &amp; AI Usage</h1>
-              <p className="ta-hero-desc">Track completion pacing, study time distribution, retention curves, and AI usage metrics.</p>
+              <h1 className="ta-hero-title">Institutional Analytics &amp; User Telemetry</h1>
+              <p className="ta-hero-desc">Track learner activity, most unused features, completion pacing, retention curves, and AI usage metrics.</p>
             </div>
 
-            <div className="ta-hero-actions">
+            <div className="ta-hero-actions" style={{ flexWrap: "wrap", gap: 8 }}>
+              <div className="ta-row ta-gap6">
+                {[
+                  { key: "all", label: "All Insights" },
+                  { key: "features", label: "Learner Activity & Unused Features" },
+                  { key: "courses", label: "Courses & AI Usage" },
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    className={`ta-btn ta-btn-sm ${activeView === tab.key ? "ta-btn-primary" : "ta-btn-outline"}`}
+                    style={{ height: 34, fontSize: 12 }}
+                    onClick={() => setActiveView(tab.key)}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
               <button
                 className="ta-btn ta-btn-outline"
-                style={{ height: 36, padding: "0 14px", borderRadius: 8, fontSize: 12.5, display: "inline-flex", alignItems: "center", gap: 6 }}
+                style={{ height: 34, padding: "0 14px", borderRadius: 8, fontSize: 12.5, display: "inline-flex", alignItems: "center", gap: 6 }}
                 onClick={handleExport}
                 disabled={!trend.length || !canExport}
                 title={!canExport ? `Requires ${minTierLabelFor("analytics_export")} plan` : undefined}
@@ -92,6 +111,17 @@ export function AdminAnalyticsScreen({ orgId, orgSelector, setScreen, isPlatform
             </div>
           </div>
         </div>
+
+        {(activeView === "all" || activeView === "features") && (
+          <UserFeatureAnalyticsPanel
+            orgId={orgId}
+            showToast={showToast}
+            scopeTitle="Learner Activity & Most Unused Features"
+          />
+        )}
+
+        {(activeView === "all" || activeView === "courses") && (
+        <>
 
         <div className="ta-grid ta-grid-4 anim-stagger">
           <div className="ta-card" style={{ background: "var(--surface-3)", minWidth: 0 }}>
@@ -238,6 +268,8 @@ export function AdminAnalyticsScreen({ orgId, orgSelector, setScreen, isPlatform
             </div>
           </div>
         </div>
+        </>
+        )}
       </div>
     </div>
   );

@@ -138,6 +138,26 @@ export function OverviewScreen({ orgSelector, onNavigate }) {
 
             <div className="ta-hero-actions">
               <button
+                className="ta-btn ta-btn-outline"
+                onClick={() => onNavigate?.("analytics")}
+                style={{
+                  color: "#FFFFFF",
+                  borderColor: "rgba(255,255,255,0.22)",
+                  background: "rgba(255,255,255,0.08)",
+                  fontWeight: 500,
+                  height: 38,
+                  padding: "0 14px",
+                  borderRadius: 8,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  cursor: "pointer",
+                }}
+                title="View learner activity & most unused features analytics"
+              >
+                <BarChart2 size={15} /> User Analytics
+              </button>
+              <button
                 className="ta-btn ta-btn-primary"
                 onClick={() => onNavigate?.("demos")}
                 style={{

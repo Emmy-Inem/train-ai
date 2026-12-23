@@ -44,6 +44,7 @@ import {
 } from "../lib/api/schemaHelper.js";
 import { updateUserAvatar, fetchOrgBranding } from "../lib/api/platform.js";
 import { fetchMyAIConversations, createAIConversation } from "../lib/api/live/learnerMiscLive.js";
+import { trackUserActivity, mapLearnerScreenToFeature } from "../lib/analyticsTracker.js";
 import { CheckCircle2, Search } from "lucide-react";
 
 // Paystack/Stripe redirect the browser back to this same page (no router in
@@ -266,6 +267,22 @@ export default function TrainAILearnerApp({ isActive = true, onSwitchToPlatform,
   const brandPrimaryColor = orgBrandingQuery.data?.primary_color || null;
   const brandLogoUrl = orgBrandingQuery.data?.logo_url || null;
 
+  // Record screen-level feature visits cleanly into user_analytics (deduplicated
+  // per 30s inside trackUserActivity) so Admins & Platform Owner can measure
+  // live learner engagement and identify unused features.
+  const [aiTab, setAiTab] = useState("coach");
+  useEffect(() => {
+    if (!isActive || !session?.user?.id || !screen) return;
+    const feature = mapLearnerScreenToFeature(screen, params, aiTab, communityTab);
+    trackUserActivity("screen_view", {
+      feature,
+      screen,
+      sub_tab: screen === "ai" ? aiTab : screen === "community" ? communityTab : null,
+      course_id: isRealDatabaseId(params?.id) ? params.id : null,
+      organization_id: orgId || null,
+    });
+  }, [isActive, session?.user?.id, screen, aiTab, communityTab, params?.id, orgId]);
+
   const [wishlist, setWishlist] = useState(new Set());
   const [bookmarks, setBookmarks] = useState(new Set());
   const [completedLessonIds, setCompletedLessonIds] = useState(new Set());
@@ -277,8 +294,6 @@ export default function TrainAILearnerApp({ isActive = true, onSwitchToPlatform,
   const [courseLevelFilter, setCourseLevelFilter] = useState("all");
   const [courseSourceTab, setCourseSourceTab] = useState("all");
   const [courseSearch, setCourseSearch] = useState("");
-
-  const [aiTab, setAiTab] = useState("coach");
   const [quizTopic, setQuizTopic] = useState(null);
   const [quizStage, setQuizStage] = useState("setup");
   const [quizIndex, setQuizIndex] = useState(0);
@@ -361,6 +376,9 @@ export default function TrainAILearnerApp({ isActive = true, onSwitchToPlatform,
     if (!assessmentId || !session?.user?.id) return;
     try {
       const result = await submitAssessmentAttempt(assessmentId, answersByQuestionId, session.user.id);
+      if (result) {
+        trackUserActivity("assessment_submit", { feature: "course_assessments", course_id: params?.id, organization_id: orgId || null }, { force: true });
+      }
       showToast(result ? `Submitted! Score: ${result.score}%` : "Could not submit. Try again.");
       myAssessmentAttemptQuery.refetch();
     } catch (e) {
@@ -386,6 +404,7 @@ export default function TrainAILearnerApp({ isActive = true, onSwitchToPlatform,
     if (!params?.id) return;
     const result = await requestCertificate(params.id, session?.user?.id);
     if (result.success) {
+      trackUserActivity("certificate_request", { feature: "certificates", course_id: params?.id, organization_id: orgId || null }, { force: true });
       showToast(result.status === "issued" ? "Certificate issued!" : "Certificate requested - awaiting instructor approval.");
       myCertificateQuery.refetch();
     } else {
@@ -442,6 +461,7 @@ export default function TrainAILearnerApp({ isActive = true, onSwitchToPlatform,
       }
 
       await requestAIReply({ conversationId: convId, message: content });
+      trackUserActivity("ai_coach_message", { feature: "ai_coach", organization_id: orgId || null }, { force: true });
       if (consumeCredit) await consumeCredit(1, "ai_chat_message");
       coachMessagesQuery.refetch();
     } catch (error) {
@@ -661,6 +681,7 @@ export default function TrainAILearnerApp({ isActive = true, onSwitchToPlatform,
   async function handleSendMessage() {
     if (!messageInput.trim() || !activeMentorThread?.counterpartId || !session?.user?.id) return;
     await sendMentorMessage({ senderId: session.user.id, receiverId: activeMentorThread.counterpartId, content: messageInput.trim() });
+    trackUserActivity("mentor_message_sent", { feature: "direct_messages", organization_id: orgId || null }, { force: true });
     setMessageInput("");
     conversationQuery.refetch();
     messageThreadsQuery.refetch();
@@ -709,6 +730,7 @@ export default function TrainAILearnerApp({ isActive = true, onSwitchToPlatform,
       return;
     }
     await enrollInCourse(session.user.id, courseId);
+    trackUserActivity("course_enroll", { feature: "courses_catalog", course_id: courseId, organization_id: orgId || null }, { force: true });
     enrollmentsQuery.refetch();
     showToast("Enrolled in course!");
   }
